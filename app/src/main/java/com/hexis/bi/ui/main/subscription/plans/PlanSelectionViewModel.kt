@@ -32,6 +32,7 @@ class PlanSelectionViewModel internal constructor(
     val state: StateFlow<PlanSelectionState> = _state.asStateFlow()
 
     override fun onInitialize() {
+        telemetry.subscriptionPageViewed()
         viewModelScope.launch {
             repository.status.collect { status ->
                 _state.update {
@@ -53,8 +54,6 @@ class PlanSelectionViewModel internal constructor(
             _state.update { it.copy(plans = plans) }
         }
     }
-
-    fun onPageViewed() = telemetry.subscriptionPageViewed()
 
     fun selectPlan(plan: PlanId) {
         _state.update { it.copy(selected = plan) }

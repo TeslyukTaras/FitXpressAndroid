@@ -199,7 +199,13 @@ class FirestoreSubscriptionRepository internal constructor(
             throw e
         }
         if (state in ACCESS_STATES) {
-            val offer = runCatching { billing.offers()[plan.productId()] }.getOrNull()
+            val offer = try {
+                billing.offers()[plan.productId()]
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             telemetry.purchase(offer?.priceMicros, offer?.currency)
         } else {
             telemetry.paymentFailed(PaymentFailureReason.VerificationError)

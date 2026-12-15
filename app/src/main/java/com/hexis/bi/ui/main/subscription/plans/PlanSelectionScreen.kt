@@ -9,8 +9,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.hexis.bi.R
@@ -38,8 +36,6 @@ fun PlanSelectionScreen(
     val uriHandler = LocalUriHandler.current
 
     LightStatusBarIcons()
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onPageViewed() }
 
     Box(modifier = modifier) {
         BaseScreen(

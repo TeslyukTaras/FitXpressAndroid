@@ -171,7 +171,7 @@ class OnboardingViewModel internal constructor(
         if (AppConfig.suitVisible && s.isSuitConnected && s.connectedSuitId.isNotBlank()) {
             fields["suitId"] = s.connectedSuitId
         }
-        val firstCompletion = userRepository.getUser().getOrNull()?.dateOfBirth == null
+        val firstCompletion = userRepository.getUser().map { it.dateOfBirth == null }.getOrDefault(false)
         return userRepository.updateFields(fields).onSuccess {
             MarketingAnalytics.profileSaved(appContext)
             if (firstCompletion) telemetry.profileCompleted()
