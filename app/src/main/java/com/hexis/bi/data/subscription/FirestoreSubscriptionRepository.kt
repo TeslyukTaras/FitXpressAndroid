@@ -11,6 +11,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctions
 import com.hexis.bi.R
+import com.hexis.bi.data.telemetry.PaymentFailureReason
+import com.hexis.bi.data.telemetry.Telemetry
 import com.hexis.bi.data.subscription.billing.PlayBilling
 import com.hexis.bi.data.subscription.billing.PlayBillingException
 import com.hexis.bi.data.subscription.billing.PurchaseOutcome
@@ -22,6 +24,7 @@ import com.hexis.bi.domain.subscription.StorePlatform
 import com.hexis.bi.domain.subscription.SubscriptionPlan
 import com.hexis.bi.domain.subscription.SubscriptionStatus
 import com.hexis.bi.utils.constants.SubscriptionConstants
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -44,13 +47,14 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
-class FirestoreSubscriptionRepository(
+class FirestoreSubscriptionRepository internal constructor(
     private val context: Context,
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val functions: FirebaseFunctions,
     private val billing: PlayBilling,
     private val catalog: PlanCatalog,
+    private val telemetry: Telemetry,
     scope: CoroutineScope,
 ) : SubscriptionRepository {
 
@@ -167,7 +171,7 @@ class FirestoreSubscriptionRepository(
             ?: throw IllegalStateException(context.getString(R.string.subscription_error_signed_out))
         return when (val outcome = billingCall { billing.purchase(plan.productId(), uid, replace) }) {
             is PurchaseOutcome.Purchased -> {
-                verify(outcome.purchase)
+                confirmPurchase(outcome.purchase, plan)
                 PurchaseResult.COMPLETED
             }
 
@@ -182,6 +186,23 @@ class FirestoreSubscriptionRepository(
             }
 
             PurchaseOutcome.Cancelled -> PurchaseResult.CANCELLED
+        }
+    }
+
+    private suspend fun confirmPurchase(purchase: Purchase, plan: PlanId) {
+        val state = try {
+            verify(purchase)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            telemetry.paymentFailed(PaymentFailureReason.VerificationError)
+            throw e
+        }
+        if (state in ACCESS_STATES) {
+            val offer = runCatching { billing.offers()[plan.productId()] }.getOrNull()
+            telemetry.purchase(offer?.priceMicros, offer?.currency)
+        } else {
+            telemetry.paymentFailed(PaymentFailureReason.VerificationError)
         }
     }
 

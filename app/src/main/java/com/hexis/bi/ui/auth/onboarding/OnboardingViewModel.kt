@@ -6,6 +6,8 @@ import com.hexis.bi.config.AppConfig
 import com.hexis.bi.data.subscription.FirstFreeScanConsent
 import com.hexis.bi.data.subscription.ScanGateConfig
 import com.hexis.bi.data.subscription.SubscriptionRepository
+import com.hexis.bi.data.telemetry.MarketingAnalytics
+import com.hexis.bi.data.telemetry.Telemetry
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.enums.GenderOption
 import com.hexis.bi.domain.subscription.ScanAccess
@@ -28,13 +30,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-class OnboardingViewModel(
+class OnboardingViewModel internal constructor(
     application: Application,
     private val userRepository: UserRepository,
     private val suitRepository: SuitRepository,
     private val gateConfig: ScanGateConfig,
     private val subscriptionRepository: SubscriptionRepository,
     private val firstFreeScanConsent: FirstFreeScanConsent,
+    private val telemetry: Telemetry,
 ) : BaseViewModel(application) {
 
     private val _state = MutableStateFlow(OnboardingState())
@@ -168,6 +171,10 @@ class OnboardingViewModel(
         if (AppConfig.suitVisible && s.isSuitConnected && s.connectedSuitId.isNotBlank()) {
             fields["suitId"] = s.connectedSuitId
         }
-        return userRepository.updateFields(fields)
+        val firstCompletion = userRepository.getUser().getOrNull()?.dateOfBirth == null
+        return userRepository.updateFields(fields).onSuccess {
+            MarketingAnalytics.profileSaved(appContext)
+            if (firstCompletion) telemetry.profileCompleted()
+        }
     }
 }

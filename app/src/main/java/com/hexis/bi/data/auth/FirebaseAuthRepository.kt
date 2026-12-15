@@ -2,6 +2,7 @@ package com.hexis.bi.data.auth
 
 import com.hexis.bi.data.telemetry.MarketingAnalytics
 import com.hexis.bi.data.telemetry.MarketingAnalytics.Method
+import com.hexis.bi.data.telemetry.Telemetry
 import android.app.Activity
 import android.content.Context
 import androidx.credentials.CredentialManager
@@ -24,11 +25,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-class FirebaseAuthRepository(
+class FirebaseAuthRepository internal constructor(
     private val auth: FirebaseAuth,
     private val credentialManager: CredentialManager,
     private val emailVerificationApi: EmailVerificationApi,
     private val context: Context,
+    private val telemetry: Telemetry,
 ) : AuthRepository {
 
     override val authState: Flow<Boolean> = callbackFlow {
@@ -46,10 +48,7 @@ class FirebaseAuthRepository(
     override suspend fun signInWithEmail(email: String, password: String): Result<Unit> =
         runCatching {
             auth.signInWithEmailAndPassword(email, password).await()
-            if (isEmailVerified) {
-                MarketingAnalytics.signedIn(context, Method.EMAIL)
-                MarketingAnalytics.registrationCompleted(context)
-            }
+            if (isEmailVerified) MarketingAnalytics.signedIn(context, Method.EMAIL)
             Unit
         }.mapAuthError(context)
 
@@ -60,7 +59,10 @@ class FirebaseAuthRepository(
         password: String,
     ): Result<Unit> = runCatching {
         val result = auth.createUserWithEmailAndPassword(email, password).await()
-        result.user?.let { MarketingAnalytics.newAccount(context, it.uid, Method.EMAIL) }
+        result.user?.let {
+            MarketingAnalytics.newAccount(context, it.uid, Method.EMAIL)
+            telemetry.signUp()
+        }
         val profileUpdate = UserProfileChangeRequest.Builder()
             .setDisplayName("$firstName $lastName")
             .build()
@@ -84,7 +86,7 @@ class FirebaseAuthRepository(
         signedIn.user?.let { user ->
             if (isNewUser) {
                 MarketingAnalytics.newAccount(this.context, user.uid, Method.GOOGLE)
-                MarketingAnalytics.registrationCompleted(this.context)
+                telemetry.signUp()
             } else {
                 MarketingAnalytics.signedIn(this.context, Method.GOOGLE)
             }
@@ -99,7 +101,7 @@ class FirebaseAuthRepository(
         signedIn.user?.let { user ->
             if (isNewUser) {
                 MarketingAnalytics.newAccount(this.context, user.uid, Method.APPLE)
-                MarketingAnalytics.registrationCompleted(this.context)
+                telemetry.signUp()
             } else {
                 MarketingAnalytics.signedIn(this.context, Method.APPLE)
             }
@@ -123,7 +125,7 @@ class FirebaseAuthRepository(
         // Refresh the local token so isEmailVerified / the auth gate see the server-side change.
         if (result.isSuccess) {
             runCatching { auth.currentUser?.reload()?.await() }
-            MarketingAnalytics.registrationCompleted(context)
+            telemetry.emailVerified()
         }
         return result.mapAuthError(context)
     }

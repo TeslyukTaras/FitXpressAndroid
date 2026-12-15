@@ -145,13 +145,14 @@ val appModule = module {
     single<CanonicalUserCacheCleaner> { get<HealthLocalDataSource>() }
     single { UserPreferencesRepository(get()) }
     single { CurrentActivityProvider() }
-    single { PlayBilling(androidContext(), get()) }
+    single { PlayBilling(androidContext(), get(), get()) }
     single { PlanCatalog(get(), planCatalogFetchInterval()) }
     single { ScanGateConfig(get(), scanGateFetchInterval()) }
     single { FirstFreeScanConsent() }
     single<SubscriptionRepository>(createdAtStart = true) {
         FirestoreSubscriptionRepository(
             androidContext(),
+            get(),
             get(),
             get(),
             get(),
@@ -177,7 +178,7 @@ val appModule = module {
     single { NotificationPermissionCoordinator(androidContext(), get(), get(), get(), get()) }
     single { EmailVerificationApi(get()) }
     single { AccountDeletionApi(get()) }
-    single<AuthRepository> { FirebaseAuthRepository(get(), get(), get(), androidContext()) }
+    single<AuthRepository> { FirebaseAuthRepository(get(), get(), get(), androidContext(), get()) }
     single { HealthConnectPermissionChecker(androidContext()) }
     single { HealthDataGate(get(), get(), get(), get()) }
     single { HealthRemoteDataSource(get(), get(), get(), get()) }
@@ -289,7 +290,7 @@ val appModule = module {
     viewModel { ScanPreferencesViewModel(androidApplication(), get(), get()) }
     viewModel { SubscriptionViewModel(androidApplication(), get()) }
     viewModel { ScanAccessViewModel(androidApplication(), get(), get(), get()) }
-    viewModel { PlanSelectionViewModel(androidApplication(), get()) }
+    viewModel { PlanSelectionViewModel(androidApplication(), get(), get()) }
     viewModel { (planId: PlanId) -> ConfirmPlanViewModel(androidApplication(), get(), planId) }
     viewModel {
         HealthConnectionsViewModel(
@@ -327,7 +328,7 @@ val appModule = module {
     viewModel { (orderId: String) -> EditAddressViewModel(androidApplication(), get(), orderId) }
     viewModel { ScanHistoryViewModel(androidApplication(), get(), get()) }
     viewModel { DeleteAccountViewModel(androidApplication(), get(), get(), get(), get(), get()) }
-    viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get()) }
+    viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get(), get()) }
 }
 
 private const val FIREBASE_FUNCTIONS_REGION = "us-central1"

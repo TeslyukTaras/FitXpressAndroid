@@ -2,6 +2,7 @@ package com.hexis.bi.ui.main.subscription.plans
 
 import com.hexis.bi.data.subscription.productId
 import com.hexis.bi.data.telemetry.MarketingAnalytics
+import com.hexis.bi.data.telemetry.Telemetry
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.hexis.bi.data.subscription.SubscriptionRepository
@@ -19,9 +20,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
-class PlanSelectionViewModel(
+class PlanSelectionViewModel internal constructor(
     application: Application,
     private val repository: SubscriptionRepository,
+    private val telemetry: Telemetry,
 ) : BaseViewModel(application) {
 
     private val _state = MutableStateFlow(
@@ -51,6 +53,8 @@ class PlanSelectionViewModel(
             _state.update { it.copy(plans = plans) }
         }
     }
+
+    fun onPageViewed() = telemetry.subscriptionPageViewed()
 
     fun selectPlan(plan: PlanId) {
         _state.update { it.copy(selected = plan) }

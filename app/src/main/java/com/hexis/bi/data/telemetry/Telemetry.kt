@@ -1,6 +1,7 @@
 package com.hexis.bi.data.telemetry
 
 import com.hexis.bi.utils.constants.TelemetryOutcomes
+import com.hexis.bi.utils.constants.TelemetryReasons
 import com.hexis.bi.utils.constants.TelemetryStages
 import com.hexis.bi.utils.constants.TelemetryTriggers
 
@@ -29,6 +30,25 @@ internal enum class SyncOutcome(val wire: String) {
     Empty(TelemetryOutcomes.EMPTY),
     Partial(TelemetryOutcomes.PARTIAL),
     Failed(TelemetryOutcomes.FAILED),
+}
+
+enum class ScanFailureReason(internal val wire: String) {
+    MissingPhoto(TelemetryReasons.MISSING_PHOTO),
+    PhotoLoadFailed(TelemetryReasons.PHOTO_LOAD_FAILED),
+    MissingProfile(TelemetryReasons.MISSING_PROFILE),
+    ProfileLoadFailed(TelemetryReasons.PROFILE_LOAD_FAILED),
+    Unauthorized(TelemetryReasons.UNAUTHORIZED),
+    NetworkError(TelemetryReasons.NETWORK_ERROR),
+    Timeout(TelemetryReasons.TIMEOUT),
+    HttpError(TelemetryReasons.HTTP_ERROR),
+    MeasurementFailed(TelemetryReasons.MEASUREMENT_FAILED),
+    Unknown(TelemetryReasons.UNKNOWN),
+}
+
+enum class PaymentFailureReason(internal val wire: String) {
+    StoreError(TelemetryReasons.STORE_ERROR),
+    VerificationError(TelemetryReasons.VERIFICATION_ERROR),
+    Unknown(TelemetryReasons.UNKNOWN),
 }
 
 internal interface Telemetry {
@@ -62,6 +82,22 @@ internal interface Telemetry {
     fun bodyModelViewed()
 
     fun wearableConnected()
+
+    fun signUp()
+
+    fun emailVerified()
+
+    fun profileCompleted()
+
+    fun scanFailed(reason: ScanFailureReason)
+
+    fun subscriptionPageViewed()
+
+    fun beginCheckout()
+
+    fun purchase(priceMicros: Long?, currency: String?)
+
+    fun paymentFailed(reason: PaymentFailureReason)
 
     fun identify(userId: String?)
 }

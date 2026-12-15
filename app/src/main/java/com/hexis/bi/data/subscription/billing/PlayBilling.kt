@@ -1,6 +1,8 @@
 package com.hexis.bi.data.subscription.billing
 
 import com.hexis.bi.data.telemetry.MarketingAnalytics
+import com.hexis.bi.data.telemetry.PaymentFailureReason
+import com.hexis.bi.data.telemetry.Telemetry
 import com.hexis.bi.data.subscription.productId
 import com.hexis.bi.domain.subscription.PlanId
 import android.content.Context
@@ -47,9 +49,10 @@ sealed interface PurchaseOutcome {
 
 enum class ReplacementKind { UPGRADE, DOWNGRADE }
 
-class PlayBilling(
+class PlayBilling internal constructor(
     context: Context,
     private val activityProvider: CurrentActivityProvider,
+    private val telemetry: Telemetry,
 ) {
     private val connectMutex = Mutex()
     private val purchaseMutex = Mutex()
@@ -138,6 +141,7 @@ class PlayBilling(
 
         val waiting = CompletableDeferred<PurchaseOutcome>()
         launchResult = waiting
+        telemetry.beginCheckout()
         try {
             val launched = client.launchBillingFlow(activity, flow.build())
             if (launched.responseCode != BillingClient.BillingResponseCode.OK) {
@@ -153,6 +157,7 @@ class PlayBilling(
             waiting.await()
         } catch (e: PlayBillingException) {
             cachedDetails = emptyMap()
+            telemetry.paymentFailed(PaymentFailureReason.StoreError)
             throw e
         } finally {
             launchResult = null

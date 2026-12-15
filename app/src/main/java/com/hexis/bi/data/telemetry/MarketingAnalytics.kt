@@ -102,7 +102,6 @@ internal object MarketingAnalytics {
                 }.onFailure { Timber.w(it, "Purchase connector failed to start") }
             }
             finishLoading(true)
-            registrationCompleted(app)
         }
     }
 
@@ -125,7 +124,7 @@ internal object MarketingAnalytics {
         }
     }
 
-    @Synchronized fun registrationCompleted(context: Context) {
+    @Synchronized fun profileSaved(context: Context) {
         val app = context.applicationContext
         start(app)
         val user = FirebaseAuth.getInstance().currentUser ?: return

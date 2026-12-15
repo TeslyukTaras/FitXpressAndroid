@@ -20,9 +20,57 @@ internal object TelemetryEvents {
     const val BODY_MODEL_VIEWED = "body_model_viewed"
 
     const val WEARABLE_CONNECTED = "wearable_connected"
+
+    const val SIGN_UP = "sign_up"
+
+    const val EMAIL_VERIFIED = "email_verified"
+
+    const val PROFILE_COMPLETED = "profile_completed"
+
+    const val SCAN_FAILED = "scan_failed"
+
+    const val SUBSCRIPTION_PAGE_VIEWED = "subscription_page_viewed"
+
+    const val BEGIN_CHECKOUT = "begin_checkout"
+
+    const val PURCHASE = "purchase"
+
+    const val PAYMENT_FAILED = "payment_failed"
+}
+
+internal object TelemetryReasons {
+    const val MISSING_PHOTO = "missing_photo"
+
+    const val PHOTO_LOAD_FAILED = "photo_load_failed"
+
+    const val MISSING_PROFILE = "missing_profile"
+
+    const val PROFILE_LOAD_FAILED = "profile_load_failed"
+
+    const val UNAUTHORIZED = "unauthorized"
+
+    const val NETWORK_ERROR = "network_error"
+
+    const val TIMEOUT = "timeout"
+
+    const val HTTP_ERROR = "http_error"
+
+    const val MEASUREMENT_FAILED = "measurement_failed"
+
+    const val STORE_ERROR = "store_error"
+
+    const val VERIFICATION_ERROR = "verification_error"
+
+    const val UNKNOWN = "unknown"
 }
 
 internal object TelemetryParams {
+    const val REASON = "reason"
+
+    const val VALUE = "value"
+
+    const val CURRENCY = "currency"
+
     const val TRIGGER = "trigger"
 
     const val DURATION_MS = "duration_ms"

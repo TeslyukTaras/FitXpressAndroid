@@ -13,6 +13,7 @@ import com.hexis.bi.data.scan.ScanProgress
 import com.hexis.bi.data.scan.ScanResult
 import com.hexis.bi.data.scan.ScanResultRepository
 import com.hexis.bi.data.scan.ThreeDLookRepository
+import com.hexis.bi.data.telemetry.ScanFailureReason
 import com.hexis.bi.data.telemetry.Telemetry
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.ui.avatar.prefetchMetricAvatarModel
@@ -152,6 +153,7 @@ class StartScanViewModel internal constructor(
     /** SDK returned OK but photos were missing — relaunch camera. */
     fun onPhotoError() {
         Timber.w("onPhotoError — relaunching camera")
+        telemetry.scanFailed(ScanFailureReason.MissingPhoto)
         _state.update { it.copy(shouldLaunchCamera = true) }
     }
 
@@ -191,6 +193,7 @@ class StartScanViewModel internal constructor(
     private fun submitPhotos(pending: PendingCapture) = launch(
         showLoading = scanPurpose == ScanPurpose.BodyScan,
         onError = { throwable ->
+            telemetry.scanFailed(ScanFailureReason.Unknown)
             val message =
                 throwable.message ?: appContext.getString(R.string.scan_error_processing_failed)
             if (scanPurpose == ScanPurpose.SuitSizeScan) {
@@ -219,6 +222,7 @@ class StartScanViewModel internal constructor(
             Timber.e(it, "submitPhotos: failed to load profile")
             failWithMissingProfileField(
                 appContext.getString(R.string.scan_error_profile_load, it.message.orEmpty()),
+                ScanFailureReason.ProfileLoadFailed,
             )
             return@launch
         }
@@ -226,20 +230,24 @@ class StartScanViewModel internal constructor(
         val heightCm = profile.heightCm?.toFloat()
             ?: return@launch failWithMissingProfileField(
                 appContext.getString(R.string.scan_error_missing_height),
+                ScanFailureReason.MissingProfile,
             )
         val weightKg = profile.weightKg?.toFloat()
         if (scanPurpose == ScanPurpose.BodyScan && weightKg == null) {
             return@launch failWithMissingProfileField(
                 appContext.getString(R.string.scan_error_missing_weight),
+                ScanFailureReason.MissingProfile,
             )
         }
         val gender = profile.gender?.lowercase()
             ?: return@launch failWithMissingProfileField(
                 appContext.getString(R.string.scan_error_missing_gender),
+                ScanFailureReason.MissingProfile,
             )
         val age = profile.dateOfBirth?.calculateAge()
             ?: return@launch failWithMissingProfileField(
                 appContext.getString(R.string.scan_error_missing_age),
+                ScanFailureReason.MissingProfile,
             )
         Timber.d(
             "submitPhotos: h=%s w=%s gender=%s age=%d — submitting",
@@ -282,6 +290,7 @@ class StartScanViewModel internal constructor(
                         .getOrNull()
 
                     if (savedScanId == null) {
+                        telemetry.scanFailed(ScanFailureReason.Unknown)
                         val message = appContext.getString(R.string.scan_error_processing_failed)
                         if (scanPurpose == ScanPurpose.SuitSizeScan) {
                             _state.update {
@@ -355,6 +364,7 @@ class StartScanViewModel internal constructor(
                         return@collect
                     }
                     capture = null
+                    telemetry.scanFailed(progress.reason)
                     val message = resolveFailureMessage(progress)
                     if (scanPurpose == ScanPurpose.SuitSizeScan) {
                         _state.update {
@@ -393,7 +403,8 @@ class StartScanViewModel internal constructor(
      * Missing-profile failures cannot be retried by retaking the scan, so dismissing
      * the snackbar should leave the screen rather than relaunch the camera.
      */
-    private fun failWithMissingProfileField(message: String) {
+    private fun failWithMissingProfileField(message: String, reason: ScanFailureReason) {
+        telemetry.scanFailed(reason)
         if (scanPurpose == ScanPurpose.SuitSizeScan) {
             _state.update {
                 it.copy(
