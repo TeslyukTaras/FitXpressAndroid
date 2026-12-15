@@ -4,15 +4,14 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
 import com.hexis.bi.R
 import com.hexis.bi.data.auth.AuthRepository
-import com.hexis.bi.data.user.UserProfile
+import com.hexis.bi.data.user.newUserProfile
+import com.hexis.bi.data.user.toNewProfile
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.ui.auth.SignUpEvent
 import com.hexis.bi.ui.base.BaseViewModel
 import com.hexis.bi.utils.constants.ProfileConstants
-import com.hexis.bi.utils.detectCountry
 import com.hexis.bi.utils.isValidEmail
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -108,12 +107,12 @@ class SignUpViewModel(
             }
             val uid = firebaseAuth.currentUser?.uid ?: return@launch
             val createResult = userRepository.createUser(
-                UserProfile(
+                newUserProfile(
+                    context = appContext,
                     uid = uid,
                     firstName = s.firstName,
                     lastName = s.lastName,
                     email = s.email.trim(),
-                    country = detectCountry(appContext),
                 )
             )
             if (createResult.isFailure) {
@@ -144,9 +143,7 @@ class SignUpViewModel(
 
     private suspend fun provisionUserIfNeeded() {
         val user = firebaseAuth.currentUser ?: return
-        val result = userRepository.createUserIfAbsent(
-            user.toProfile(detectCountry(appContext))
-        )
+        val result = userRepository.createUserIfAbsent(user.toNewProfile(appContext))
         if (result.isFailure) {
             setError(result.exceptionOrNull()?.message)
             return
@@ -168,12 +165,3 @@ class SignUpViewModel(
         else -> null
     }
 }
-
-private fun FirebaseUser.toProfile(country: String?): UserProfile = UserProfile(
-    uid = uid,
-    firstName = displayName?.substringBefore(" ").orEmpty(),
-    lastName = displayName?.substringAfter(" ", "").orEmpty(),
-    email = email.orEmpty(),
-    imageUrl = photoUrl?.toString(),
-    country = country,
-)
