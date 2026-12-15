@@ -13,8 +13,8 @@ interface AuthRepository {
         email: String,
         password: String,
     ): Result<Unit>
-    suspend fun signInWithGoogle(context: Context): Result<Unit>
-    suspend fun signInWithApple(activity: Activity): Result<Unit>
+    suspend fun signInWithGoogle(context: Context): Result<Boolean>
+    suspend fun signInWithApple(activity: Activity): Result<Boolean>
     suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     val isEmailVerified: Boolean
     val currentUserEmail: String?

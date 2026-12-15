@@ -46,7 +46,10 @@ class FirebaseAuthRepository(
     override suspend fun signInWithEmail(email: String, password: String): Result<Unit> =
         runCatching {
             auth.signInWithEmailAndPassword(email, password).await()
-            if (isEmailVerified) MarketingAnalytics.signedIn(context, Method.EMAIL)
+            if (isEmailVerified) {
+                MarketingAnalytics.signedIn(context, Method.EMAIL)
+                MarketingAnalytics.registrationCompleted(context)
+            }
             Unit
         }.mapAuthError(context)
 
@@ -65,7 +68,7 @@ class FirebaseAuthRepository(
         Unit
     }.mapAuthError(context)
 
-    override suspend fun signInWithGoogle(context: Context): Result<Unit> = runCatching {
+    override suspend fun signInWithGoogle(context: Context): Result<Boolean> = runCatching {
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setServerClientId(this.context.getString(R.string.default_web_client_id))
@@ -77,27 +80,31 @@ class FirebaseAuthRepository(
         val idToken = GoogleIdTokenCredential.createFrom(result.credential.data).idToken
         val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
         val signedIn = auth.signInWithCredential(firebaseCredential).await()
+        val isNewUser = signedIn.additionalUserInfo?.isNewUser == true
         signedIn.user?.let { user ->
-            if (signedIn.additionalUserInfo?.isNewUser == true) {
+            if (isNewUser) {
                 MarketingAnalytics.newAccount(this.context, user.uid, Method.GOOGLE)
+                MarketingAnalytics.registrationCompleted(this.context)
             } else {
                 MarketingAnalytics.signedIn(this.context, Method.GOOGLE)
             }
         }
-        Unit
+        isNewUser
     }.mapAuthError(context)
 
-    override suspend fun signInWithApple(activity: Activity): Result<Unit> = runCatching {
+    override suspend fun signInWithApple(activity: Activity): Result<Boolean> = runCatching {
         val provider = OAuthProvider.newBuilder(FirebaseAuthProviders.APPLE).build()
         val signedIn = auth.startActivityForSignInWithProvider(activity, provider).await()
+        val isNewUser = signedIn.additionalUserInfo?.isNewUser == true
         signedIn.user?.let { user ->
-            if (signedIn.additionalUserInfo?.isNewUser == true) {
+            if (isNewUser) {
                 MarketingAnalytics.newAccount(this.context, user.uid, Method.APPLE)
+                MarketingAnalytics.registrationCompleted(this.context)
             } else {
                 MarketingAnalytics.signedIn(this.context, Method.APPLE)
             }
         }
-        Unit
+        isNewUser
     }.mapAuthError(context)
 
     override suspend fun sendPasswordResetEmail(email: String): Result<Unit> = runCatching {
@@ -114,7 +121,10 @@ class FirebaseAuthRepository(
     override suspend fun verifyEmailCode(code: String): Result<Unit> {
         val result = emailVerificationApi.verifyCode(code)
         // Refresh the local token so isEmailVerified / the auth gate see the server-side change.
-        if (result.isSuccess) runCatching { auth.currentUser?.reload()?.await() }
+        if (result.isSuccess) {
+            runCatching { auth.currentUser?.reload()?.await() }
+            MarketingAnalytics.registrationCompleted(context)
+        }
         return result.mapAuthError(context)
     }
 
