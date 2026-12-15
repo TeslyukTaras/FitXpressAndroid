@@ -10,6 +10,7 @@ import com.hexis.bi.data.user.UserProfile
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.ui.auth.LoginEvent
 import com.hexis.bi.ui.base.BaseViewModel
+import com.hexis.bi.utils.detectCountry
 import com.hexis.bi.utils.isValidEmail
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -102,6 +103,7 @@ class LoginViewModel(
                 lastName = user.displayName?.substringAfter(" ", "").orEmpty(),
                 email = user.email.orEmpty(),
                 imageUrl = user.photoUrl?.toString(),
+                country = detectCountry(appContext),
             )
         )
     }

@@ -83,6 +83,7 @@ import com.hexis.bi.data.terra.TerraManagerHolder
 import com.hexis.bi.data.terra.TerraRestSourceResolver
 import com.hexis.bi.data.terra.TerraSdkConnectionOwnership
 import com.hexis.bi.data.terra.TerraWidgetApi
+import com.hexis.bi.data.user.CountryBackfill
 import com.hexis.bi.data.user.FirestoreUserRepository
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.order.OrderRepository
@@ -221,6 +222,7 @@ val appModule = module {
     single { SessionCleaner(get(), get(), get(), get(), get(), get(), get(), get(), androidContext()) }
     single<SuitRepository> { UserProfileSuitRepository(get()) }
     single<UserRepository> { FirestoreUserRepository(get(), get(), androidContext()) }
+    single { CountryBackfill(androidContext(), get()) }
     single {
         OkHttpClient.Builder()
             .connectTimeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS)

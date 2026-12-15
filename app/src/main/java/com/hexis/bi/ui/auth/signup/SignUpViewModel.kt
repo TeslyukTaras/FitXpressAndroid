@@ -12,6 +12,7 @@ import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.ui.auth.SignUpEvent
 import com.hexis.bi.ui.base.BaseViewModel
 import com.hexis.bi.utils.constants.ProfileConstants
+import com.hexis.bi.utils.detectCountry
 import com.hexis.bi.utils.isValidEmail
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,7 +112,8 @@ class SignUpViewModel(
                     uid = uid,
                     firstName = s.firstName,
                     lastName = s.lastName,
-                    email = s.email.trim()
+                    email = s.email.trim(),
+                    country = detectCountry(appContext),
                 )
             )
             if (createResult.isFailure) {
@@ -143,7 +145,7 @@ class SignUpViewModel(
     private suspend fun provisionUserIfNeeded() {
         val user = firebaseAuth.currentUser ?: return
         val result = userRepository.createUserIfAbsent(
-            user.toProfile()
+            user.toProfile(detectCountry(appContext))
         )
         if (result.isFailure) {
             setError(result.exceptionOrNull()?.message)
@@ -167,10 +169,11 @@ class SignUpViewModel(
     }
 }
 
-private fun FirebaseUser.toProfile(): UserProfile = UserProfile(
+private fun FirebaseUser.toProfile(country: String?): UserProfile = UserProfile(
     uid = uid,
     firstName = displayName?.substringBefore(" ").orEmpty(),
     lastName = displayName?.substringAfter(" ", "").orEmpty(),
     email = email.orEmpty(),
     imageUrl = photoUrl?.toString(),
+    country = country,
 )
