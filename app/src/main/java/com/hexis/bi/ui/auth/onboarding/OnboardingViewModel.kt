@@ -7,7 +7,7 @@ import com.hexis.bi.data.subscription.FirstFreeScanConsent
 import com.hexis.bi.data.subscription.ScanGateConfig
 import com.hexis.bi.data.subscription.SubscriptionRepository
 import com.hexis.bi.data.telemetry.MarketingAnalytics
-import com.hexis.bi.data.telemetry.Telemetry
+import com.hexis.bi.data.user.ProfileCompletionTracker
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.enums.GenderOption
 import com.hexis.bi.domain.subscription.ScanAccess
@@ -37,7 +37,7 @@ class OnboardingViewModel internal constructor(
     private val gateConfig: ScanGateConfig,
     private val subscriptionRepository: SubscriptionRepository,
     private val firstFreeScanConsent: FirstFreeScanConsent,
-    private val telemetry: Telemetry,
+    private val profileCompletionTracker: ProfileCompletionTracker,
 ) : BaseViewModel(application) {
 
     private val _state = MutableStateFlow(OnboardingState())
@@ -171,10 +171,8 @@ class OnboardingViewModel internal constructor(
         if (AppConfig.suitVisible && s.isSuitConnected && s.connectedSuitId.isNotBlank()) {
             fields["suitId"] = s.connectedSuitId
         }
-        val firstCompletion = userRepository.getUser().map { it.dateOfBirth == null }.getOrDefault(false)
-        return userRepository.updateFields(fields).onSuccess {
+        return profileCompletionTracker.updateFields(fields).onSuccess {
             MarketingAnalytics.profileSaved(appContext)
-            if (firstCompletion) telemetry.profileCompleted()
         }
     }
 }

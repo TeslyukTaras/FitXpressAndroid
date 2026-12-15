@@ -85,6 +85,7 @@ import com.hexis.bi.data.terra.TerraSdkConnectionOwnership
 import com.hexis.bi.data.terra.TerraWidgetApi
 import com.hexis.bi.data.user.CountryBackfill
 import com.hexis.bi.data.user.FirestoreUserRepository
+import com.hexis.bi.data.user.ProfileCompletionTracker
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.order.OrderRepository
 import com.hexis.bi.domain.suit.SuitRepository
@@ -224,6 +225,7 @@ val appModule = module {
     single<SuitRepository> { UserProfileSuitRepository(get()) }
     single<UserRepository> { FirestoreUserRepository(get(), get(), androidContext()) }
     single { CountryBackfill(androidContext(), get()) }
+    single { ProfileCompletionTracker(get(), get()) }
     single {
         OkHttpClient.Builder()
             .connectTimeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -284,7 +286,7 @@ val appModule = module {
             get(),
         )
     }
-    viewModel { EditProfileViewModel(androidApplication(), get(), get(), get(), get()) }
+    viewModel { EditProfileViewModel(androidApplication(), get(), get(), get(), get(), get()) }
     viewModel { ForgotPasswordViewModel(get(), androidApplication()) }
     viewModel { VerifyEmailViewModel(get(), androidApplication()) }
     viewModel { ScanPreferencesViewModel(androidApplication(), get(), get()) }

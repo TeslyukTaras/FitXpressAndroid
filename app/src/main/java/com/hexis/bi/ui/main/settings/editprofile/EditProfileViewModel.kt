@@ -8,6 +8,7 @@ import com.google.firebase.storage.StorageMetadata
 import com.hexis.bi.R
 import com.hexis.bi.data.auth.AuthRepository
 import com.hexis.bi.data.user.FirestoreSchema.UserFields
+import com.hexis.bi.data.user.ProfileCompletionTracker
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.enums.GenderOption
 import com.hexis.bi.ui.base.BaseViewModel
@@ -30,6 +31,7 @@ class EditProfileViewModel(
     private val userRepository: UserRepository,
     private val storage: FirebaseStorage,
     private val authRepository: AuthRepository,
+    private val profileCompletionTracker: ProfileCompletionTracker,
 ) : BaseViewModel(application, initialLoading = true) {
 
     private val _state = MutableStateFlow(EditProfileState())
@@ -103,7 +105,7 @@ class EditProfileViewModel(
             return@launch
         }
         if (!current.canSave) return@launch
-        userRepository.updateFields(current.toUserFields())
+        profileCompletionTracker.updateFields(current.toUserFields())
             .onSuccess { emitEvent(EditProfileEvent.SaveSuccess) }
             .onFailure { setError(it.message) }
     }
