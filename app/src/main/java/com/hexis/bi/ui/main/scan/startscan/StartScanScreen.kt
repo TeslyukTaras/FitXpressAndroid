@@ -182,6 +182,7 @@ fun StartScanScreen(
     }
 
     val launchCamera: () -> Unit = {
+        viewModel.onCameraOpening()
         cameraOpening = true
         scope.launch {
             delay(AnimationConstants.CAMERA_HANDOFF_DELAY_MS)

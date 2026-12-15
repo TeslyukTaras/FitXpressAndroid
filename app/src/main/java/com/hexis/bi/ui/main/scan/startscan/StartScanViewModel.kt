@@ -138,9 +138,10 @@ class StartScanViewModel internal constructor(
     }
 
     fun onCameraLaunched() {
-        telemetry.scanStarted()
         _state.update { it.copy(shouldLaunchCamera = false) }
     }
+
+    fun onCameraOpening() = telemetry.scanStarted()
 
     fun onPhotosReceived(frontUri: Uri, sideUri: Uri) {
         Timber.d("onPhotosReceived front=%s side=%s", frontUri, sideUri)
