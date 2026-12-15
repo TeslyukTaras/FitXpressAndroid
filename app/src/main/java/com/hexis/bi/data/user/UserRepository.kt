@@ -9,7 +9,7 @@ interface UserRepository {
     fun observeUserSettings(): Flow<UserSettings>
     suspend fun getUser(): Result<UserProfile>
     suspend fun createUser(profile: UserProfile): Result<Unit>
-    suspend fun createUserIfAbsent(profile: UserProfile): Result<Unit>
+    suspend fun createUserIfAbsent(profile: UserProfile): Result<Boolean>
     suspend fun updateFields(fields: Map<String, Any?>): Result<Unit>
     suspend fun updateImageUrl(url: String): Result<Unit>
     suspend fun getUserSettings(): Result<UserSettings>

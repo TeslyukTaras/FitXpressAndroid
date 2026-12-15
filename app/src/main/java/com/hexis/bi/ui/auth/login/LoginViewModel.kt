@@ -75,8 +75,7 @@ class LoginViewModel(
         if (result.isFailure) {
             setError(result.exceptionOrNull()?.message); return@launch
         }
-        provisionUserIfAbsent()
-        navigateAfterSocialLogin(isNewUser = result.getOrThrow())
+        navigateAfterSocialLogin(result.getOrThrow())
     }
 
     fun loginWithApple(activity: Activity) = launch {
@@ -84,17 +83,20 @@ class LoginViewModel(
         if (result.isFailure) {
             setError(result.exceptionOrNull()?.message); return@launch
         }
-        provisionUserIfAbsent()
-        navigateAfterSocialLogin(isNewUser = result.getOrThrow())
+        navigateAfterSocialLogin(result.getOrThrow())
     }
 
     fun navigateToSignUp() = emitEvent(LoginEvent.NavigateToSignUp)
 
-    private fun navigateAfterSocialLogin(isNewUser: Boolean) =
-        emitEvent(if (isNewUser) LoginEvent.NavigateToOnboarding else LoginEvent.NavigateToHome)
-
-    private suspend fun provisionUserIfAbsent() {
+    private suspend fun navigateAfterSocialLogin(isNewUser: Boolean) {
         val user = firebaseAuth.currentUser ?: return
-        userRepository.createUserIfAbsent(user.toNewProfile(appContext))
+        val created = userRepository.createUserIfAbsent(user.toNewProfile(appContext))
+        if (created.isFailure) {
+            authRepository.signOut()
+            setError(created.exceptionOrNull()?.message)
+            return
+        }
+        val needsOnboarding = isNewUser || created.getOrThrow()
+        emitEvent(if (needsOnboarding) LoginEvent.NavigateToOnboarding else LoginEvent.NavigateToHome)
     }
 }

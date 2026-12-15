@@ -20,6 +20,7 @@ import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import com.hexis.bi.data.subscription.PLAN_PRODUCT_IDS
 import com.hexis.bi.utils.constants.SubscriptionConstants
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -155,8 +156,10 @@ class PlayBilling internal constructor(
                 MarketingAnalytics.checkoutStarted(activity, plan, productId, phase.priceAmountMicros, phase.priceCurrencyCode)
             }
             waiting.await()
-        } catch (e: PlayBillingException) {
-            cachedDetails = emptyMap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is PlayBillingException) cachedDetails = emptyMap()
             telemetry.paymentFailed(PaymentFailureReason.StoreError)
             throw e
         } finally {

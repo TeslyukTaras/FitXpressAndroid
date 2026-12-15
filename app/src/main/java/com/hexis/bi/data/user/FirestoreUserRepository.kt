@@ -47,11 +47,13 @@ class FirestoreUserRepository(
         collection.document(profile.uid).set(profile).await()
     }
 
-    override suspend fun createUserIfAbsent(profile: UserProfile): Result<Unit> = runCatching {
+    override suspend fun createUserIfAbsent(profile: UserProfile): Result<Boolean> = runCatching {
         val docRef = collection.document(profile.uid)
-        if (!docRef.get().await().exists()) {
+        val missing = !docRef.get().await().exists()
+        if (missing) {
             docRef.set(profile).await()
         }
+        missing
     }
 
     override suspend fun updateFields(fields: Map<String, Any?>): Result<Unit> = runCatching {
