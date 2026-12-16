@@ -158,7 +158,7 @@ internal fun CompareContent(
             if (footer != null) {
                 Spacer(Modifier.height(dimensionResource(R.dimen.spacer_l)))
                 footer()
-                }
+            }
             Spacer(Modifier.height(dimensionResource(R.dimen.body_visual_bottom_spacer)))
         }
     }

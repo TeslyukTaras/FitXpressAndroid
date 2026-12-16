@@ -39,13 +39,13 @@ class ScanAccessViewModel(
     val profileComplete: StateFlow<Boolean?> = _profileComplete.asStateFlow()
 
     fun refreshProfile() {
+        if (_profileComplete.value == false) _profileComplete.value = null
         viewModelScope.launch {
             _profileComplete.value = userRepository.getUser().map { it.hasRequiredFields() }.getOrDefault(true)
         }
     }
 
     init {
-        refreshProfile()
         viewModelScope.launch {
             gateConfig.refresh()
             if (!gateConfig.enabled) {

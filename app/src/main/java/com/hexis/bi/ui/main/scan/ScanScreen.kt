@@ -10,11 +10,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hexis.bi.config.AppConfig
 import com.hexis.bi.domain.subscription.ScanAccess
 import com.hexis.bi.utils.constants.AnimationConstants
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hexis.bi.ui.main.scan.access.CompleteProfileDialog
 import com.hexis.bi.ui.main.scan.access.FirstFreeScanDialog
 import com.hexis.bi.ui.main.scan.access.PaymentIssueScanDialog

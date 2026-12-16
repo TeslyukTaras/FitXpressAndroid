@@ -410,7 +410,6 @@ private fun PersonalInfoPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-
                 Spacer(Modifier.height(dimensionResource(R.dimen.padding_auth_vertical)))
 
                 // Date of birth

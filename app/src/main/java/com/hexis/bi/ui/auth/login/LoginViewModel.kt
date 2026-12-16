@@ -89,7 +89,11 @@ class LoginViewModel(
     fun navigateToSignUp() = emitEvent(LoginEvent.NavigateToSignUp)
 
     private suspend fun navigateAfterSocialLogin(isNewUser: Boolean) {
-        val user = firebaseAuth.currentUser ?: return
+        val user = firebaseAuth.currentUser
+        if (user == null) {
+            setError(appContext.getString(R.string.error_session_expired))
+            return
+        }
         val created = userRepository.createUserIfAbsent(user.toNewProfile(appContext))
         if (created.isFailure) {
             authRepository.signOut()
