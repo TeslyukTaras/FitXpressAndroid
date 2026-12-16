@@ -327,6 +327,7 @@ fun MainScreen(
                             popUpTo(Route.Main.SCAN) { inclusive = true }
                         }
                     },
+                    onCompleteProfile = { navController.navigate(Route.Main.EDIT_PROFILE) },
                 )
             }
             composable(Route.Main.SUIT_SIZE_SCAN) {
@@ -354,6 +355,7 @@ fun MainScreen(
                                 popUpTo(Route.Main.SUIT_SIZE_SCAN) { inclusive = true }
                             }
                         },
+                        onCompleteProfile = { navController.navigate(Route.Main.EDIT_PROFILE) },
                         scanPurpose = ScanPurpose.SuitSizeScan,
                         requireConnectedSuit = false,
                     )

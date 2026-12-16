@@ -7,6 +7,7 @@ import com.hexis.bi.data.subscription.FirstFreeScanConsent
 import com.hexis.bi.data.subscription.ScanGateConfig
 import com.hexis.bi.data.subscription.SubscriptionRepository
 import com.hexis.bi.data.telemetry.MarketingAnalytics
+import com.hexis.bi.data.telemetry.Telemetry
 import com.hexis.bi.data.user.ProfileCompletionTracker
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.enums.GenderOption
@@ -38,6 +39,7 @@ class OnboardingViewModel internal constructor(
     private val subscriptionRepository: SubscriptionRepository,
     private val firstFreeScanConsent: FirstFreeScanConsent,
     private val profileCompletionTracker: ProfileCompletionTracker,
+    private val telemetry: Telemetry,
 ) : BaseViewModel(application) {
 
     private val _state = MutableStateFlow(OnboardingState())
@@ -46,7 +48,7 @@ class OnboardingViewModel internal constructor(
     init {
         viewModelScope.launch {
             gateConfig.refresh()
-            _state.update { it.copy(showFreeScanPage = gateConfig.enabled) }
+            _state.update { it.copy(showFreeScanPage = gateConfig.enabled, isPagesResolved = true) }
         }
     }
 
@@ -106,11 +108,22 @@ class OnboardingViewModel internal constructor(
 
     fun dismissSuitCareSheet() = _state.update { it.copy(showSuitCareSheet = false) }
 
-    fun skip() = emitEvent(OnboardingEvent.Finished)
+    fun maybeLater() {
+        telemetry.maybeLaterSelected()
+        emitEvent(OnboardingEvent.Finished)
+    }
+
+    fun selectStartFreeScan() {
+        telemetry.startFreeScanSelected()
+        emitEvent(OnboardingEvent.ContinueToPersonalInfo)
+    }
 
     fun saveAndContinue() = launch {
         saveProfile()
-            .onSuccess { emitEvent(OnboardingEvent.ProfileSaved) }
+            .onSuccess {
+                telemetry.personalInfoCompleted()
+                emitEvent(OnboardingEvent.ProfileSaved)
+            }
             .onFailure { setError(it.message) }
     }
 

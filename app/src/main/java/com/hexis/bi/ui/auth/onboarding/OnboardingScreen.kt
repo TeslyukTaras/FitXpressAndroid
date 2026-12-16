@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.time.LocalDate
 
-private enum class OnboardingPage { PersonalInfo, FreeScan, MySuit }
+private enum class OnboardingPage { FreeScan, PersonalInfo, MySuit }
 
 private const val PAGE_SCROLL_DURATION_MS = 350
 
@@ -108,8 +108,8 @@ fun OnboardingScreen(
 
     val pages = remember(state.showFreeScanPage) {
         buildList {
-            add(OnboardingPage.PersonalInfo)
             if (state.showFreeScanPage) add(OnboardingPage.FreeScan)
+            add(OnboardingPage.PersonalInfo)
             if (AppConfig.suitVisible) add(OnboardingPage.MySuit)
         }
     }
@@ -132,10 +132,10 @@ fun OnboardingScreen(
             when (event) {
                 is OnboardingEvent.Finished -> onFinish()
                 is OnboardingEvent.BuySuitScan -> onBuySuitScanRequested()
-                is OnboardingEvent.ProfileSaved -> {
-                    val target = currentPages.indexOf(OnboardingPage.FreeScan)
-                    if (target >= 0) goToPage(target) else onFinish()
-                }
+                is OnboardingEvent.ProfileSaved ->
+                    if (OnboardingPage.FreeScan in currentPages) viewModel.startFreeScan() else onFinish()
+                is OnboardingEvent.ContinueToPersonalInfo ->
+                    goToPage(currentPages.indexOf(OnboardingPage.PersonalInfo))
                 is OnboardingEvent.StartFreeScan -> onStartFreeScan()
                 is OnboardingEvent.FreeScanUnavailable -> onFreeScanUnavailable(event.message)
             }
@@ -195,10 +195,8 @@ fun OnboardingScreen(
                     )
                 },
                 bottomBar = {
-                    when (currentPage) {
+                    if (state.isPagesResolved) when (currentPage) {
                         OnboardingPage.PersonalInfo -> OnboardingActionBar(
-                            secondaryText = stringResource(R.string.action_skip),
-                            onSecondary = viewModel::skip,
                             primaryText = stringResource(R.string.action_next),
                             onPrimary = viewModel::saveAndContinue,
                             primaryEnabled = state.isPersonalInfoValid,
@@ -207,9 +205,9 @@ fun OnboardingScreen(
 
                         OnboardingPage.FreeScan -> OnboardingActionBar(
                             secondaryText = stringResource(R.string.action_maybe_later),
-                            onSecondary = viewModel::skip,
+                            onSecondary = viewModel::maybeLater,
                             primaryText = stringResource(R.string.action_start_free_scan),
-                            onPrimary = viewModel::startFreeScan,
+                            onPrimary = viewModel::selectStartFreeScan,
                         )
 
                         OnboardingPage.MySuit -> OnboardingBottomBar(
@@ -224,14 +222,18 @@ fun OnboardingScreen(
                     }
                 },
             ) {
-                HorizontalPager(
+                if (state.isPagesResolved) HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
                     userScrollEnabled = false,
                 ) { page ->
                     when (pages.getOrNull(page)) {
-                        OnboardingPage.PersonalInfo -> PersonalInfoPage(state = state, viewModel = viewModel)
-                        OnboardingPage.FreeScan -> FreeScanPage(onBack = { goToPage(page - 1) })
+                        OnboardingPage.PersonalInfo -> PersonalInfoPage(
+                            state = state,
+                            viewModel = viewModel,
+                            onBack = if (page > 0) ({ goToPage(page - 1) }) else null,
+                        )
+                        OnboardingPage.FreeScan -> FreeScanPage()
                         OnboardingPage.MySuit -> MySuitPage(
                             state = state,
                             viewModel = viewModel,
@@ -269,11 +271,11 @@ fun OnboardingScreen(
 
 @Composable
 private fun OnboardingActionBar(
-    secondaryText: String,
-    onSecondary: () -> Unit,
     primaryText: String,
     onPrimary: () -> Unit,
     modifier: Modifier = Modifier,
+    secondaryText: String? = null,
+    onSecondary: (() -> Unit)? = null,
     primaryEnabled: Boolean = true,
     @DrawableRes primaryIcon: Int? = null,
 ) {
@@ -288,7 +290,9 @@ private fun OnboardingActionBar(
             ),
         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacer_l)),
     ) {
-        AppOutlinedButton(text = secondaryText, onClick = onSecondary, modifier = Modifier.weight(1f))
+        if (secondaryText != null && onSecondary != null) {
+            AppOutlinedButton(text = secondaryText, onClick = onSecondary, modifier = Modifier.weight(1f))
+        }
         AppPrimaryButton(
             text = primaryText,
             onClick = onPrimary,
@@ -369,6 +373,7 @@ private fun OnboardingBottomBar(
 private fun PersonalInfoPage(
     state: OnboardingState,
     viewModel: OnboardingViewModel,
+    onBack: (() -> Unit)?,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -380,7 +385,7 @@ private fun PersonalInfoPage(
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            OnboardingHeader()
+            OnboardingHeader(onBack = onBack)
 
             Column(
                 modifier = Modifier
@@ -398,6 +403,14 @@ private fun PersonalInfoPage(
 
                 Text(
                     text = stringResource(R.string.onboarding_personal_info_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(dimensionResource(R.dimen.spacer_s)))
+
+                Text(
+                    text = stringResource(R.string.onboarding_personal_info_required_note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

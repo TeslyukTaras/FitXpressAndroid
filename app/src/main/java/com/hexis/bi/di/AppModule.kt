@@ -291,7 +291,7 @@ val appModule = module {
     viewModel { VerifyEmailViewModel(get(), androidApplication()) }
     viewModel { ScanPreferencesViewModel(androidApplication(), get(), get()) }
     viewModel { SubscriptionViewModel(androidApplication(), get()) }
-    viewModel { ScanAccessViewModel(androidApplication(), get(), get(), get()) }
+    viewModel { ScanAccessViewModel(androidApplication(), get(), get(), get(), get()) }
     viewModel { PlanSelectionViewModel(androidApplication(), get(), get()) }
     viewModel { (planId: PlanId) -> ConfirmPlanViewModel(androidApplication(), get(), planId) }
     viewModel {
@@ -330,7 +330,7 @@ val appModule = module {
     viewModel { (orderId: String) -> EditAddressViewModel(androidApplication(), get(), orderId) }
     viewModel { ScanHistoryViewModel(androidApplication(), get(), get()) }
     viewModel { DeleteAccountViewModel(androidApplication(), get(), get(), get(), get(), get()) }
-    viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get(), get()) }
+    viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get(), get(), get()) }
 }
 
 private const val FIREBASE_FUNCTIONS_REGION = "us-central1"

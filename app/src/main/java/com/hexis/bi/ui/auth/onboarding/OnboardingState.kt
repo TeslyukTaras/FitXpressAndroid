@@ -20,6 +20,8 @@ sealed interface OnboardingEvent : UiEvent {
 
     data object StartFreeScan : OnboardingEvent
 
+    data object ContinueToPersonalInfo : OnboardingEvent
+
     data class FreeScanUnavailable(val message: String) : OnboardingEvent
 }
 
@@ -32,6 +34,7 @@ data class OnboardingState(
     val weightKg: Float = ProfileConstants.DEFAULT_WEIGHT_KG,
     val showDatePicker: Boolean = false,
     val showFreeScanPage: Boolean = false,
+    val isPagesResolved: Boolean = false,
 
     // Suit (step 2)
     val suitIdInput: String = "",

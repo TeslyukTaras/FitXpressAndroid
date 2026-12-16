@@ -27,6 +27,12 @@ internal object TelemetryEvents {
 
     const val PROFILE_COMPLETED = "profile_completed"
 
+    const val MAYBE_LATER_SELECTED = "maybe_later_selected"
+
+    const val START_FREE_SCAN_SELECTED = "start_free_scan_selected"
+
+    const val PERSONAL_INFO_COMPLETED = "personal_info_completed"
+
     const val SCAN_FAILED = "scan_failed"
 
     const val SUBSCRIPTION_PAGE_VIEWED = "subscription_page_viewed"

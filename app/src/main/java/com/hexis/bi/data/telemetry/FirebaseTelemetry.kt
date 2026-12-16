@@ -82,6 +82,12 @@ internal class FirebaseTelemetry(
 
     override fun profileCompleted() = log(TelemetryEvents.PROFILE_COMPLETED) {}
 
+    override fun maybeLaterSelected() = log(TelemetryEvents.MAYBE_LATER_SELECTED) {}
+
+    override fun startFreeScanSelected() = log(TelemetryEvents.START_FREE_SCAN_SELECTED) {}
+
+    override fun personalInfoCompleted() = log(TelemetryEvents.PERSONAL_INFO_COMPLETED) {}
+
     override fun scanFailed(reason: ScanFailureReason) = log(TelemetryEvents.SCAN_FAILED) {
         putString(TelemetryParams.REASON, reason.wire)
     }

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.hexis.bi.data.subscription.FirstFreeScanConsent
 import com.hexis.bi.data.subscription.ScanGateConfig
 import com.hexis.bi.data.subscription.SubscriptionRepository
+import com.hexis.bi.data.user.UserRepository
+import com.hexis.bi.data.user.hasRequiredFields
 import com.hexis.bi.domain.subscription.ScanAccess
 import com.hexis.bi.domain.subscription.ScanBlockReason
 import com.hexis.bi.domain.subscription.StorePlatform
@@ -25,6 +27,7 @@ class ScanAccessViewModel(
     private val repository: SubscriptionRepository,
     private val gateConfig: ScanGateConfig,
     private val firstFreeScanConsent: FirstFreeScanConsent,
+    private val userRepository: UserRepository,
 ) : BaseViewModel(application) {
 
     private val consented = firstFreeScanConsent.consume()
@@ -32,7 +35,17 @@ class ScanAccessViewModel(
     private val _access = MutableStateFlow(if (consented) repository.status.value.toScanAccess().withConsent() else null)
     val access: StateFlow<ScanAccess?> = _access.asStateFlow()
 
+    private val _profileComplete = MutableStateFlow<Boolean?>(null)
+    val profileComplete: StateFlow<Boolean?> = _profileComplete.asStateFlow()
+
+    fun refreshProfile() {
+        viewModelScope.launch {
+            _profileComplete.value = userRepository.getUser().map { it.hasRequiredFields() }.getOrDefault(true)
+        }
+    }
+
     init {
+        refreshProfile()
         viewModelScope.launch {
             gateConfig.refresh()
             if (!gateConfig.enabled) {

@@ -89,6 +89,12 @@ internal interface Telemetry {
 
     fun profileCompleted()
 
+    fun maybeLaterSelected()
+
+    fun startFreeScanSelected()
+
+    fun personalInfoCompleted()
+
     fun scanFailed(reason: ScanFailureReason)
 
     fun subscriptionPageViewed()

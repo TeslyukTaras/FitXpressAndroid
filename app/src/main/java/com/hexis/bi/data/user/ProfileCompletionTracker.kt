@@ -17,7 +17,7 @@ class ProfileCompletionTracker internal constructor(
     }
 }
 
-private fun UserProfile.hasRequiredFields(): Boolean =
+internal fun UserProfile.hasRequiredFields(): Boolean =
     dateOfBirth != null && !gender.isNullOrBlank() && heightCm != null && weightKg != null
 
 private fun UserProfile.completedBy(fields: Map<String, Any?>): Boolean {

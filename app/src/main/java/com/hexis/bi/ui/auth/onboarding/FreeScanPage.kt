@@ -24,7 +24,7 @@ import com.hexis.bi.ui.main.subscription.components.InfoNote
 import com.hexis.bi.ui.main.subscription.components.PlanFeatureRow
 
 @Composable
-internal fun FreeScanPage(onBack: () -> Unit) {
+internal fun FreeScanPage() {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -34,7 +34,7 @@ internal fun FreeScanPage(onBack: () -> Unit) {
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            OnboardingHeader(onBack = onBack)
+            OnboardingHeader()
 
             Column(
                 modifier = Modifier
