@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hexis.bi.R
 import com.hexis.bi.config.AppConfig
 import com.hexis.bi.domain.enums.GenderOption
+import com.hexis.bi.ui.base.BaseBottomSheet
 import com.hexis.bi.ui.base.BaseScreen
 import com.hexis.bi.ui.base.BaseTopBar
 import com.hexis.bi.ui.components.AppDatePicker
@@ -163,7 +164,7 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (state.showDatePicker || (AppConfig.suitVisible && showBuySuitDialog))
+                    if (state.showDatePicker || state.showInfoSheet || (AppConfig.suitVisible && showBuySuitDialog))
                         Modifier.blur(dimensionResource(R.dimen.blur_dialog_backdrop))
                     else Modifier
                 )
@@ -244,6 +245,8 @@ fun OnboardingScreen(
                 }
             }
         }
+
+        if (state.showInfoSheet) PersonalInfoRequiredSheet(onDismiss = viewModel::dismissInfoSheet)
 
         if (state.showDatePicker) AppDatePicker(
             state = datePickerState,
@@ -385,7 +388,7 @@ private fun PersonalInfoPage(
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            OnboardingHeader(onBack = onBack)
+            OnboardingHeader(onBack = onBack, onInfo = viewModel::showInfoSheet)
 
             Column(
                 modifier = Modifier
@@ -407,13 +410,6 @@ private fun PersonalInfoPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                Spacer(Modifier.height(dimensionResource(R.dimen.spacer_s)))
-
-                Text(
-                    text = stringResource(R.string.onboarding_personal_info_required_note),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
 
                 Spacer(Modifier.height(dimensionResource(R.dimen.padding_auth_vertical)))
 
@@ -821,4 +817,32 @@ private fun GenderOption.labelRes(): Int = when (this) {
     GenderOption.Male -> R.string.gender_male
     GenderOption.Female -> R.string.gender_female
     GenderOption.Other -> R.string.gender_other
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PersonalInfoRequiredSheet(onDismiss: () -> Unit) {
+    BaseBottomSheet(
+        title = stringResource(R.string.onboarding_personal_info_title),
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            text = stringResource(R.string.onboarding_personal_info_required_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(dimensionResource(R.dimen.spacer_xl)))
+
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.align(Alignment.End),
+        ) {
+            Text(
+                text = stringResource(R.string.action_got_it),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
 }

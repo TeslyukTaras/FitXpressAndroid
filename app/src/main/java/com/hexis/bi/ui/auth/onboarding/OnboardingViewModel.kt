@@ -66,6 +66,8 @@ class OnboardingViewModel internal constructor(
         it.copy(weightKg = if (it.isMetric) sliderValue else sliderValue.lbToKg())
     }
 
+    fun showInfoSheet() = _state.update { it.copy(showInfoSheet = true) }
+    fun dismissInfoSheet() = _state.update { it.copy(showInfoSheet = false) }
     fun showDatePicker() = _state.update { it.copy(showDatePicker = true) }
     fun hideDatePicker() = _state.update { it.copy(showDatePicker = false) }
 

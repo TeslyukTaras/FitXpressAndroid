@@ -35,6 +35,7 @@ data class OnboardingState(
     val showDatePicker: Boolean = false,
     val showFreeScanPage: Boolean = false,
     val isPagesResolved: Boolean = false,
+    val showInfoSheet: Boolean = false,
 
     // Suit (step 2)
     val suitIdInput: String = "",
