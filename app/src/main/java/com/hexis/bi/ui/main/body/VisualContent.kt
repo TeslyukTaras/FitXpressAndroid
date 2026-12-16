@@ -53,6 +53,7 @@ internal fun VisualContent(
     bottomClearance: Dp = Dp.Unspecified,
     showScanSelector: Boolean = true,
     onAvatarReady: () -> Unit = {},
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val horizontalPadding = dimensionResource(R.dimen.padding_medium)
     val navClearance =
@@ -131,6 +132,10 @@ internal fun VisualContent(
                         .padding(horizontal = horizontalPadding)
                         .heightIn(min = compactCardHeight),
                 )
+                if (footer != null) {
+                    Spacer(Modifier.height(dimensionResource(R.dimen.spacer_l)))
+                    footer()
+                }
                 Spacer(Modifier.height(dimensionResource(R.dimen.body_visual_bottom_spacer)))
             }
 

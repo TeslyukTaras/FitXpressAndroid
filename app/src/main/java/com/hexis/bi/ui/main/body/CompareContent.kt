@@ -75,6 +75,7 @@ internal fun CompareContent(
     onBodyPartSelected: (BodyMeasurementRegion) -> Unit,
     modifier: Modifier = Modifier,
     bottomClearance: Dp = Dp.Unspecified,
+    footer: (@Composable () -> Unit)? = null,
     showScanSelector: Boolean = true,
 ) {
     val horizontalPadding = dimensionResource(R.dimen.padding_medium)
@@ -154,6 +155,10 @@ internal fun CompareContent(
                     .padding(horizontal = horizontalPadding)
                     .heightIn(min = compactCardHeight),
             )
+            if (footer != null) {
+                Spacer(Modifier.height(dimensionResource(R.dimen.spacer_l)))
+                footer()
+                }
             Spacer(Modifier.height(dimensionResource(R.dimen.body_visual_bottom_spacer)))
         }
     }
