@@ -62,6 +62,7 @@ internal fun MyBodyContent(
     bottomClearance: Dp = Dp.Unspecified,
     onAvatarReady: () -> Unit = {},
     onInfoClick: () -> Unit = {},
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val horizontalPadding = dimensionResource(R.dimen.padding_medium)
     val navClearance =
@@ -98,6 +99,10 @@ internal fun MyBodyContent(
                 state = proportionState,
                 onInfoClick = onInfoClick,
             )
+            if (footer != null) {
+                Spacer(Modifier.height(dimensionResource(R.dimen.spacer_l)))
+                footer()
+            }
             Spacer(Modifier.height(navClearance))
         }
     }

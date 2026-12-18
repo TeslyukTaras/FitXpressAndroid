@@ -6,7 +6,7 @@ import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.hexis.bi.R
 import com.hexis.bi.data.auth.AuthRepository
-import com.hexis.bi.data.user.UserProfile
+import com.hexis.bi.data.user.toNewProfile
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.ui.auth.LoginEvent
 import com.hexis.bi.ui.base.BaseViewModel
@@ -75,8 +75,7 @@ class LoginViewModel(
         if (result.isFailure) {
             setError(result.exceptionOrNull()?.message); return@launch
         }
-        provisionUserIfAbsent()
-        emitEvent(LoginEvent.NavigateToHome)
+        navigateAfterSocialLogin(result.getOrThrow())
     }
 
     fun loginWithApple(activity: Activity) = launch {
@@ -84,22 +83,24 @@ class LoginViewModel(
         if (result.isFailure) {
             setError(result.exceptionOrNull()?.message); return@launch
         }
-        provisionUserIfAbsent()
-        emitEvent(LoginEvent.NavigateToHome)
+        navigateAfterSocialLogin(result.getOrThrow())
     }
 
     fun navigateToSignUp() = emitEvent(LoginEvent.NavigateToSignUp)
 
-    private suspend fun provisionUserIfAbsent() {
-        val user = firebaseAuth.currentUser ?: return
-        userRepository.createUserIfAbsent(
-            UserProfile(
-                uid = user.uid,
-                firstName = user.displayName?.substringBefore(" ").orEmpty(),
-                lastName = user.displayName?.substringAfter(" ", "").orEmpty(),
-                email = user.email.orEmpty(),
-                imageUrl = user.photoUrl?.toString(),
-            )
-        )
+    private suspend fun navigateAfterSocialLogin(isNewUser: Boolean) {
+        val user = firebaseAuth.currentUser
+        if (user == null) {
+            setError(appContext.getString(R.string.error_session_expired))
+            return
+        }
+        val created = userRepository.createUserIfAbsent(user.toNewProfile(appContext))
+        if (created.isFailure) {
+            authRepository.signOut()
+            setError(created.exceptionOrNull()?.message)
+            return
+        }
+        val needsOnboarding = isNewUser || created.getOrThrow()
+        emitEvent(if (needsOnboarding) LoginEvent.NavigateToOnboarding else LoginEvent.NavigateToHome)
     }
 }

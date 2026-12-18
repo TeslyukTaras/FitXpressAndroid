@@ -17,6 +17,7 @@ internal object FirestoreSchema {
         const val EMAIL = "email"
         const val GENDER = "gender"
         const val DATE_OF_BIRTH = "dateOfBirth"
+        const val COUNTRY = "country"
         const val HEIGHT_CM = "heightCm"
         const val WEIGHT_KG = "weightKg"
         const val HEIGHT_IN = "heightIn"

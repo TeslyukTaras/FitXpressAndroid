@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -21,11 +22,12 @@ import com.hexis.bi.R
 import com.hexis.bi.ui.components.AppLogo
 
 @Composable
-internal fun OnboardingHeader(onBack: (() -> Unit)? = null) {
+internal fun OnboardingHeader(onBack: (() -> Unit)? = null, onInfo: (() -> Unit)? = null) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = dimensionResource(R.dimen.touch_target_size))
                 .padding(
                     top = dimensionResource(R.dimen.spacer_2xl),
                     bottom = dimensionResource(R.dimen.spacer_xxl),
@@ -43,6 +45,14 @@ internal fun OnboardingHeader(onBack: (() -> Unit)? = null) {
                 )
             }
             AppLogo()
+            if (onInfo != null) IconButton(onClick = onInfo, modifier = Modifier.align(Alignment.CenterEnd)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_info),
+                    contentDescription = stringResource(R.string.cd_info),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(dimensionResource(R.dimen.icon_medium)),
+                )
+            }
         }
         Spacer(Modifier.height(dimensionResource(R.dimen.spacer_4xl)))
     }

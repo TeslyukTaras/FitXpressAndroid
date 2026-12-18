@@ -25,11 +25,16 @@ import com.hexis.bi.data.reminder.ScanReminderScheduler
 import com.hexis.bi.data.reminder.ScanReminderWorkRunner
 import com.hexis.bi.data.store.PendingFirestoreCacheWipe
 import com.hexis.bi.data.telemetry.Telemetry
+import com.hexis.bi.data.user.CountryBackfill
 import com.hexis.bi.di.appModule
 import com.hexis.bi.utils.CrashlyticsTree
 import com.hexis.bi.utils.SystemNotificationHelper
 import com.hexis.bi.utils.constants.AnimationConstants
 import com.look.camera.sdk.SdkActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.Collections
 import java.util.WeakHashMap
 import org.koin.android.ext.koin.androidContext
@@ -41,6 +46,8 @@ import timber.log.Timber
 import kotlin.system.exitProcess
 
 class App : Application(), KoinComponent {
+    private val backfillScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun scanReminderWorkRunner(): ScanReminderWorkRunner = get<ScanReminderWorkRunner>()
 
     fun scanReminderScheduler(): ScanReminderScheduler = get<ScanReminderScheduler>()
@@ -75,8 +82,10 @@ class App : Application(), KoinComponent {
 
     private fun trackSignedInUser() {
         val telemetry = get<Telemetry>()
+        val countryBackfill = get<CountryBackfill>()
         get<FirebaseAuth>().addAuthStateListener { auth ->
             telemetry.identify(auth.currentUser?.uid)
+            if (auth.currentUser != null) backfillScope.launch { countryBackfill.run() }
         }
     }
 

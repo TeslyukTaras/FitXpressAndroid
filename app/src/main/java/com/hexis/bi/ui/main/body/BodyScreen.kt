@@ -154,6 +154,7 @@ fun BodyScreen(
                             onBodyPartSelected = viewModel::selectBodyPart,
                             onModeSelected = viewModel::selectMode,
                             onScanSelected = viewModel::selectVisualScan,
+                            footer = { MedicalDisclaimerFooter() },
                             modifier = Modifier.weight(1f),
                         )
 
@@ -164,6 +165,7 @@ fun BodyScreen(
                             onSelectRightScan = viewModel::selectCompareRightScan,
                             onModeSelected = viewModel::selectMode,
                             onBodyPartSelected = viewModel::selectCompareBodyPart,
+                            footer = { MedicalDisclaimerFooter() },
                             modifier = Modifier.weight(1f),
                         )
 
@@ -172,6 +174,7 @@ fun BodyScreen(
                             proportionState = state.bodyProportion,
                             isMetric = state.isMetric,
                             onInfoClick = viewModel::showBodyProportionInfo,
+                            footer = { MedicalDisclaimerFooter() },
                             modifier = Modifier.weight(1f),
                         )
                     }

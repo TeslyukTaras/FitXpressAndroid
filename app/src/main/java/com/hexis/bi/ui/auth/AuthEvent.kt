@@ -4,6 +4,7 @@ import com.hexis.bi.ui.base.UiEvent
 
 sealed interface LoginEvent : UiEvent {
     data object NavigateToHome : LoginEvent
+    data object NavigateToOnboarding : LoginEvent
     data object NavigateToSignUp : LoginEvent
     data object NavigateToVerifyEmail : LoginEvent
 }

@@ -10,10 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hexis.bi.config.AppConfig
 import com.hexis.bi.domain.subscription.ScanAccess
 import com.hexis.bi.utils.constants.AnimationConstants
+import com.hexis.bi.ui.main.scan.access.CompleteProfileDialog
 import com.hexis.bi.ui.main.scan.access.FirstFreeScanDialog
 import com.hexis.bi.ui.main.scan.access.PaymentIssueScanDialog
 import com.hexis.bi.ui.main.scan.access.ScanAccessViewModel
@@ -34,6 +36,7 @@ fun ScanScreen(
     onOpenScanPreferences: () -> Unit,
     onChoosePlan: () -> Unit,
     onScansUsed: () -> Unit,
+    onCompleteProfile: () -> Unit,
     modifier: Modifier = Modifier,
     scanPurpose: ScanPurpose = ScanPurpose.BodyScan,
     requireConnectedSuit: Boolean = true,
@@ -42,6 +45,7 @@ fun ScanScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val access by accessViewModel.access.collectAsStateWithLifecycle()
+    val profileComplete by accessViewModel.profileComplete.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     if (!AppConfig.suitVisible && scanPurpose == ScanPurpose.SuitSizeScan) {
@@ -49,7 +53,15 @@ fun ScanScreen(
         return
     }
 
-    if (!AppConfig.suitVisible || !requireConnectedSuit || state.suitConnected) AnimatedContent(
+    LifecycleResumeEffect(Unit) {
+        accessViewModel.refreshProfile()
+        onPauseOrDispose { }
+    }
+
+    if (profileComplete != true && (!AppConfig.suitVisible || !requireConnectedSuit || state.suitConnected)) {
+        ScanGateBackdrop(onBack = onBack, blurred = profileComplete == false, modifier = modifier)
+        if (profileComplete == false) CompleteProfileDialog(onComplete = onCompleteProfile, onMaybeLater = onBack)
+    } else if (!AppConfig.suitVisible || !requireConnectedSuit || state.suitConnected) AnimatedContent(
         targetState = access,
         transitionSpec = {
             fadeIn(tween(AnimationConstants.SCAN_GATE_FADE_MS)) togetherWith

@@ -43,6 +43,7 @@ import org.koin.androidx.compose.koinViewModel
 fun LoginScreen(
     onNavigateToSignUp: () -> Unit,
     onLoginSuccess: () -> Unit,
+    onNavigateToOnboarding: () -> Unit,
     onForgotPassword: () -> Unit,
     onNavigateToVerifyEmail: () -> Unit,
     modifier: Modifier = Modifier,
@@ -58,6 +59,7 @@ fun LoginScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is LoginEvent.NavigateToHome -> onLoginSuccess()
+                is LoginEvent.NavigateToOnboarding -> onNavigateToOnboarding()
                 is LoginEvent.NavigateToSignUp -> onNavigateToSignUp()
                 is LoginEvent.NavigateToVerifyEmail -> onNavigateToVerifyEmail()
                 else -> Unit

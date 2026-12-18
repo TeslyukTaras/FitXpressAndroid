@@ -57,8 +57,6 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     var mainStartDestination by remember { mutableStateOf(Route.Main.HOME) }
-    // PROFILE_ONBOARDING for a fresh sign-up, MAIN when resuming verification.
-    var postVerifyDestination by remember { mutableStateOf(Route.MAIN) }
     var startScanOnLaunch by remember { mutableStateOf(false) }
     var homeMessage by remember { mutableStateOf<String?>(null) }
 
@@ -133,11 +131,14 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
                         popUpTo(Route.LOGIN) { inclusive = true }
                     }
                 },
-                onForgotPassword = { navController.navigate(Route.FORGOT_PASSWORD) },
-                onNavigateToVerifyEmail = {
-                    postVerifyDestination = Route.MAIN
-                    navController.navigate(Route.VERIFY_EMAIL)
+                onNavigateToOnboarding = {
+                    mainStartDestination = Route.Main.HOME
+                    navController.navigate(Route.PROFILE_ONBOARDING) {
+                        popUpTo(Route.LOGIN) { inclusive = true }
+                    }
                 },
+                onForgotPassword = { navController.navigate(Route.FORGOT_PASSWORD) },
+                onNavigateToVerifyEmail = { navController.navigate(Route.VERIFY_EMAIL) },
             )
         }
         composable(Route.FORGOT_PASSWORD) {
@@ -155,10 +156,7 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
                     }
                 },
                 // Keep Sign Up on the back stack so the user can return to it from verification.
-                onNavigateToVerifyEmail = {
-                    postVerifyDestination = Route.PROFILE_ONBOARDING
-                    navController.navigate(Route.VERIFY_EMAIL)
-                },
+                onNavigateToVerifyEmail = { navController.navigate(Route.VERIFY_EMAIL) },
             )
         }
         composable(Route.VERIFY_EMAIL) {
@@ -174,8 +172,8 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
                     }
                 },
                 onVerified = {
-                    navController.navigate(postVerifyDestination) {
-                        popUpTo(Route.LOGIN) { inclusive = true }
+                    navController.navigate(Route.PROFILE_ONBOARDING) {
+                        popUpTo(navController.graph.id) { inclusive = true }
                     }
                 },
             )

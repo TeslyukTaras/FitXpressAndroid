@@ -80,6 +80,7 @@ internal fun ScanResultsContent(
                         showScanSelector = false,
                         bottomClearance = bottomClearance,
                         onAvatarReady = onAvatarReady,
+                        footer = { MedicalDisclaimerFooter() },
                         modifier = Modifier.weight(1f),
                     )
 
@@ -92,6 +93,7 @@ internal fun ScanResultsContent(
                         onBodyPartSelected = actions.onCompareBodyPartSelected,
                         showScanSelector = false,
                         bottomClearance = bottomClearance,
+                        footer = { MedicalDisclaimerFooter() },
                         modifier = Modifier.weight(1f),
                     )
 
@@ -102,18 +104,11 @@ internal fun ScanResultsContent(
                         bottomClearance = bottomClearance,
                         onAvatarReady = onAvatarReady,
                         onInfoClick = actions.onInfoClick,
+                        footer = { MedicalDisclaimerFooter() },
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
-
-        Spacer(Modifier.height(dimensionResource(R.dimen.spacer_l)))
-
-        MedicalDisclaimerFooter(
-            modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_medium)),
-        )
-
-        Spacer(Modifier.height(dimensionResource(R.dimen.spacer_m)))
     }
 }

@@ -5,13 +5,16 @@ import androidx.annotation.StringRes
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.storage.StorageException
 import com.hexis.bi.R
+import com.hexis.bi.data.telemetry.ScanFailureReason
 import com.hexis.bi.domain.subscription.ScanBlockReason
 import com.hexis.bi.utils.constants.ScanPhotoConstants
 import com.hexis.bi.utils.constants.SubscriptionConstants
 import com.hexis.bi.data.scan.api.MeasurementResponse
 import com.hexis.bi.data.scan.api.ThreeDLookApi
 import com.hexis.bi.utils.constants.MeasurementConstants
+import java.io.FileNotFoundException
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -35,6 +38,7 @@ sealed interface ScanProgress {
         val detail: String? = null,
         val retryable: Boolean = false,
         val measurementId: String? = null,
+        val reason: ScanFailureReason,
     ) : ScanProgress
 }
 
@@ -74,7 +78,14 @@ class ThreeDLookRepository(
                 return@flow
             }
             Timber.e(e, "submitScan: createMeasurement failed")
-            emit(ScanProgress.Failed(R.string.scan_error_submit_failed, e.scanFailureDetail(), retryable = e.isTransientScanFailure()))
+            emit(
+                ScanProgress.Failed(
+                    R.string.scan_error_submit_failed,
+                    e.scanFailureDetail(),
+                    retryable = e.isTransientScanFailure(),
+                    reason = e.scanFailureReason(),
+                ),
+            )
             return@flow
         }
         Timber.d("submitScan: created measurement id=%s", id)
@@ -94,6 +105,7 @@ class ThreeDLookRepository(
                         e.scanFailureDetail(),
                         retryable = e.isTransientScanFailure(),
                         measurementId = id,
+                        reason = e.scanFailureReason(),
                     ),
                 )
                 return@flow
@@ -111,14 +123,21 @@ class ThreeDLookRepository(
                         ?.distinct()
                         ?.joinToString("\n")
                         ?.takeIf { it.isNotBlank() }
-                    emit(ScanProgress.Failed(R.string.scan_error_processing_failed, details))
+                    emit(ScanProgress.Failed(R.string.scan_error_processing_failed, details, reason = ScanFailureReason.MeasurementFailed))
                     return@flow
                 }
                 // pending, in_progress — keep polling
             }
         }
         Timber.e("submitScan: timed out after %d polls", MAX_POLL_ATTEMPTS)
-        emit(ScanProgress.Failed(R.string.scan_error_timeout, retryable = true, measurementId = id))
+        emit(
+            ScanProgress.Failed(
+                R.string.scan_error_timeout,
+                retryable = true,
+                measurementId = id,
+                reason = ScanFailureReason.Timeout,
+            ),
+        )
     }
 
     private fun Throwable.scanFailureDetail(): String? {
@@ -226,4 +245,24 @@ private fun Throwable.isTransientScanFailure(): Boolean = when (this) {
     is StorageException -> errorCode == StorageException.ERROR_RETRY_LIMIT_EXCEEDED
     is IOException -> true
     else -> false
+}
+
+private fun Throwable.scanFailureReason(): ScanFailureReason = when (this) {
+    is FirebaseFunctionsException -> when (code) {
+        FirebaseFunctionsException.Code.UNAUTHENTICATED,
+        FirebaseFunctionsException.Code.PERMISSION_DENIED -> ScanFailureReason.Unauthorized
+        FirebaseFunctionsException.Code.UNAVAILABLE -> ScanFailureReason.NetworkError
+        FirebaseFunctionsException.Code.DEADLINE_EXCEEDED -> ScanFailureReason.Timeout
+        else -> ScanFailureReason.HttpError
+    }
+    is StorageException -> when (errorCode) {
+        StorageException.ERROR_RETRY_LIMIT_EXCEEDED -> ScanFailureReason.NetworkError
+        StorageException.ERROR_NOT_AUTHENTICATED,
+        StorageException.ERROR_NOT_AUTHORIZED -> ScanFailureReason.Unauthorized
+        else -> ScanFailureReason.Unknown
+    }
+    is FileNotFoundException -> ScanFailureReason.PhotoLoadFailed
+    is SocketTimeoutException -> ScanFailureReason.Timeout
+    is IOException -> ScanFailureReason.NetworkError
+    else -> ScanFailureReason.Unknown
 }

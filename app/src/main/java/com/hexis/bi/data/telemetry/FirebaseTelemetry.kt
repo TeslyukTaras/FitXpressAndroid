@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.hexis.bi.data.health.sync.HealthBackfillFailed
 import com.hexis.bi.data.health.sync.HealthSourceUnavailable
+import com.hexis.bi.utils.constants.MarketingConfig
 import com.hexis.bi.utils.constants.TelemetryErrorCodes
 import com.hexis.bi.utils.constants.TelemetryEvents
 import com.hexis.bi.utils.constants.TelemetryParams
@@ -74,6 +75,37 @@ internal class FirebaseTelemetry(
     override fun bodyModelViewed() = log(TelemetryEvents.BODY_MODEL_VIEWED) {}
 
     override fun wearableConnected() = log(TelemetryEvents.WEARABLE_CONNECTED) {}
+
+    override fun signUp() = log(TelemetryEvents.SIGN_UP) {}
+
+    override fun emailVerified() = log(TelemetryEvents.EMAIL_VERIFIED) {}
+
+    override fun profileCompleted() = log(TelemetryEvents.PROFILE_COMPLETED) {}
+
+    override fun maybeLaterSelected() = log(TelemetryEvents.MAYBE_LATER_SELECTED) {}
+
+    override fun startFreeScanSelected() = log(TelemetryEvents.START_FREE_SCAN_SELECTED) {}
+
+    override fun personalInfoCompleted() = log(TelemetryEvents.PERSONAL_INFO_COMPLETED) {}
+
+    override fun scanFailed(reason: ScanFailureReason) = log(TelemetryEvents.SCAN_FAILED) {
+        putString(TelemetryParams.REASON, reason.wire)
+    }
+
+    override fun subscriptionPageViewed() = log(TelemetryEvents.SUBSCRIPTION_PAGE_VIEWED) {}
+
+    override fun beginCheckout() = log(TelemetryEvents.BEGIN_CHECKOUT) {}
+
+    override fun purchase(priceMicros: Long?, currency: String?) = log(TelemetryEvents.PURCHASE) {
+        if (priceMicros != null && !currency.isNullOrBlank()) {
+            putDouble(TelemetryParams.VALUE, priceMicros / MarketingConfig.MICROS_PER_UNIT)
+            putString(TelemetryParams.CURRENCY, currency)
+        }
+    }
+
+    override fun paymentFailed(reason: PaymentFailureReason) = log(TelemetryEvents.PAYMENT_FAILED) {
+        putString(TelemetryParams.REASON, reason.wire)
+    }
 
     override fun identify(userId: String?) {
         analytics.setUserId(userId)

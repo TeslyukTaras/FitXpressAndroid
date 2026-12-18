@@ -611,6 +611,7 @@
     <!-- Profile onboarding screen -->
     <string name="onboarding_personal_info_title">Personal information</string>
     <string name="onboarding_personal_info_subtitle">This helps personalize your results\nand progress tracking.</string>
+    <string name="onboarding_personal_info_required_note">Date of birth, gender, height and weight are required for an accurate scan, because the camera uses them as reference data.</string>
     <string name="onboarding_suit_connect_title">Connect Your Hexis-BI Suit</string>
     <string name="onboarding_suit_connect_subtitle">If you already have a suit, connect it now.\nYou can also do this later in Settings.</string>
     <string name="onboarding_suit_id_hint">You can find the ID on your suit tag or packaging</string>
@@ -1235,6 +1236,9 @@
     <string name="onboarding_free_scan_note">After your free scan, an active subscription is required for future scans, new advanced insights, and premium analytics.</string>
     <string name="onboarding_free_scan_unavailable">Your free scan is not available right now.</string>
     <string name="action_start_free_scan">Start Free Scan</string>
+    <string name="scan_complete_profile_title">Complete your personal information</string>
+    <string name="scan_complete_profile_message">Date of birth, gender, height and weight are required for an accurate scan, because the camera uses them as reference data.</string>
+    <string name="scan_complete_profile_action">Fill in</string>
     <string name="scan_first_free_title">Your First Scan Is Free</string>
     <string name="scan_first_free_message">Complete your first HEXIS-BI scan for free and see your results.</string>
     <string name="scan_first_free_note">A subscription is required for future scans and new insights.</string>

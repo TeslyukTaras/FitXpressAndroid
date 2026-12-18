@@ -18,5 +18,6 @@ data class UserProfile(
     val weightLb: Int? = null,
     val unitSystem: String? = null,
     val dateOfBirth: Date? = null,
+    val country: String? = null,
     val suitId: String? = null,
 )

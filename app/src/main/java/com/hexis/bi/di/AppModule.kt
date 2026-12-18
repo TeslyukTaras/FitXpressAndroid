@@ -83,7 +83,9 @@ import com.hexis.bi.data.terra.TerraManagerHolder
 import com.hexis.bi.data.terra.TerraRestSourceResolver
 import com.hexis.bi.data.terra.TerraSdkConnectionOwnership
 import com.hexis.bi.data.terra.TerraWidgetApi
+import com.hexis.bi.data.user.CountryBackfill
 import com.hexis.bi.data.user.FirestoreUserRepository
+import com.hexis.bi.data.user.ProfileCompletionTracker
 import com.hexis.bi.data.user.UserRepository
 import com.hexis.bi.domain.order.OrderRepository
 import com.hexis.bi.domain.suit.SuitRepository
@@ -144,13 +146,14 @@ val appModule = module {
     single<CanonicalUserCacheCleaner> { get<HealthLocalDataSource>() }
     single { UserPreferencesRepository(get()) }
     single { CurrentActivityProvider() }
-    single { PlayBilling(androidContext(), get()) }
+    single { PlayBilling(androidContext(), get(), get()) }
     single { PlanCatalog(get(), planCatalogFetchInterval()) }
     single { ScanGateConfig(get(), scanGateFetchInterval()) }
     single { FirstFreeScanConsent() }
     single<SubscriptionRepository>(createdAtStart = true) {
         FirestoreSubscriptionRepository(
             androidContext(),
+            get(),
             get(),
             get(),
             get(),
@@ -176,7 +179,7 @@ val appModule = module {
     single { NotificationPermissionCoordinator(androidContext(), get(), get(), get(), get()) }
     single { EmailVerificationApi(get()) }
     single { AccountDeletionApi(get()) }
-    single<AuthRepository> { FirebaseAuthRepository(get(), get(), get(), androidContext()) }
+    single<AuthRepository> { FirebaseAuthRepository(get(), get(), get(), androidContext(), get()) }
     single { HealthConnectPermissionChecker(androidContext()) }
     single { HealthDataGate(get(), get(), get(), get()) }
     single { HealthRemoteDataSource(get(), get(), get(), get()) }
@@ -221,6 +224,8 @@ val appModule = module {
     single { SessionCleaner(get(), get(), get(), get(), get(), get(), get(), get(), androidContext()) }
     single<SuitRepository> { UserProfileSuitRepository(get()) }
     single<UserRepository> { FirestoreUserRepository(get(), get(), androidContext()) }
+    single { CountryBackfill(androidContext(), get()) }
+    single { ProfileCompletionTracker(get(), get()) }
     single {
         OkHttpClient.Builder()
             .connectTimeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -281,13 +286,13 @@ val appModule = module {
             get(),
         )
     }
-    viewModel { EditProfileViewModel(androidApplication(), get(), get(), get(), get()) }
+    viewModel { EditProfileViewModel(androidApplication(), get(), get(), get(), get(), get()) }
     viewModel { ForgotPasswordViewModel(get(), androidApplication()) }
     viewModel { VerifyEmailViewModel(get(), androidApplication()) }
     viewModel { ScanPreferencesViewModel(androidApplication(), get(), get()) }
     viewModel { SubscriptionViewModel(androidApplication(), get()) }
-    viewModel { ScanAccessViewModel(androidApplication(), get(), get(), get()) }
-    viewModel { PlanSelectionViewModel(androidApplication(), get()) }
+    viewModel { ScanAccessViewModel(androidApplication(), get(), get(), get(), get()) }
+    viewModel { PlanSelectionViewModel(androidApplication(), get(), get()) }
     viewModel { (planId: PlanId) -> ConfirmPlanViewModel(androidApplication(), get(), planId) }
     viewModel {
         HealthConnectionsViewModel(
@@ -325,7 +330,7 @@ val appModule = module {
     viewModel { (orderId: String) -> EditAddressViewModel(androidApplication(), get(), orderId) }
     viewModel { ScanHistoryViewModel(androidApplication(), get(), get()) }
     viewModel { DeleteAccountViewModel(androidApplication(), get(), get(), get(), get(), get()) }
-    viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get()) }
+    viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get(), get(), get()) }
 }
 
 private const val FIREBASE_FUNCTIONS_REGION = "us-central1"

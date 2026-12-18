@@ -87,6 +87,43 @@ internal fun FirstFreeScanDialog(
 }
 
 @Composable
+internal fun CompleteProfileDialog(
+    onComplete: () -> Unit,
+    onMaybeLater: () -> Unit,
+) {
+    AppDialog(onDismiss = onMaybeLater) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(dimensionResource(R.dimen.padding_large)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.scan_complete_profile_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(dimensionResource(R.dimen.spacer_s)))
+            Text(
+                text = stringResource(R.string.scan_complete_profile_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(dimensionResource(R.dimen.spacer_2xl)))
+            GateButtons(
+                secondary = stringResource(R.string.action_maybe_later),
+                onSecondary = onMaybeLater,
+                primary = stringResource(R.string.scan_complete_profile_action),
+                onPrimary = onComplete,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun SubscriptionRequiredDialog(
     onChoosePlan: () -> Unit,
     onMaybeLater: () -> Unit,
