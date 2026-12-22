@@ -18,13 +18,16 @@ import com.hexis.bi.ui.main.body.CompareState
 import com.hexis.bi.ui.main.body.VisualScanOption
 import com.hexis.bi.ui.main.body.VisualState
 import com.hexis.bi.ui.main.body.buildBodyProportion
+import com.hexis.bi.utils.constants.ScanFlowConstants
 import com.hexis.bi.utils.isMetricUnitSystem
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.Date
 
@@ -46,6 +49,7 @@ class ResultsViewModel(
     private val _state = MutableStateFlow(ResultsState())
     val state: StateFlow<ResultsState> = _state.asStateFlow()
 
+    private val selectedScanId = scanResultRepository.selectedScanId
     private var current: ScanRecord? = null
     private var previous: ScanRecord? = null
     private var beforePrevious: ScanRecord? = null
@@ -95,65 +99,63 @@ class ResultsViewModel(
         }
     }
 
-    private fun load() = launch(showLoading = false) {
-        val selectedScanId = scanResultRepository.selectedScanId
-        val (cur, prev, beforePrev) =
-            if (selectedScanId != null) loadHistoryTriple(selectedScanId)
-            else loadFreshTriple()
+    fun retryLoad() {
+        _state.update { it.copy(isLoading = true, loadFailed = false) }
+        load()
+    }
 
+    private fun load() = launch(
+        showLoading = false,
+        onError = { _state.update { it.copy(isLoading = false, loadFailed = true) } },
+    ) {
+        val cur = loadCurrentScan()
         if (cur == null) {
-            _state.update { it.copy(isLoading = false) }
+            _state.update { it.copy(isLoading = false, loadFailed = true) }
             return@launch
         }
-        current = cur
-        previous = prev
-        beforePrevious = beforePrev
         prewarmCurrentModelInBackground(cur)
+
+        val older = async { loadOlderScans(cur) }
+        val loadedInTime = withTimeoutOrNull(ScanFlowConstants.OLDER_SCANS_TIMEOUT_MS) { older.await() }
+        showScans(cur, loadedInTime.orEmpty())
+        if (loadedInTime == null) {
+            older.await().takeIf { it.isNotEmpty() }?.let { showScans(cur, it) }
+        }
+    }
+
+    private suspend fun loadCurrentScan(): ScanRecord? {
+        val scanId = selectedScanId ?: scanResultRepository.latestResult?.scanId
+        if (scanId == null) return scanHistoryRepository.getLatestScan().getOrNull()
+        return freshScanRecord(scanId) ?: scanHistoryRepository.getScanRecordById(scanId).getOrNull()
+    }
+
+    private suspend fun loadOlderScans(scan: ScanRecord): List<ScanRecord> =
+        scanHistoryRepository
+            .getOlderScanRecordsBefore(Timestamp(Date(scan.timestamp)), limit = 2)
+            .getOrElse {
+                Timber.w(it, "Could not load the scans before the current one")
+                emptyList()
+            }
+
+    private fun showScans(cur: ScanRecord, older: List<ScanRecord>) {
+        current = cur
+        previous = older.getOrNull(0)?.withMeasurements()
+        beforePrevious = older.getOrNull(1)?.withMeasurements()
         _state.update {
             it.copy(
                 isLoading = false,
+                loadFailed = false,
                 visual = buildVisual(it.visual),
                 compare = buildCompare(it.compare),
                 bodyProportion = buildBodyProportion(cur, heightCm, gender),
             )
         }
-        // The persisted mode may already be Color; now that measurement ids exist, load the mesh.
-        if (_state.value.visual.mode == BodyVisualMode.Color &&
-            _state.value.selectedTab == ResultsTab.Visual
-        ) {
-            loadVisualColorMesh()
+        if (_state.value.visual.mode != BodyVisualMode.Color) return
+        when (_state.value.selectedTab) {
+            ResultsTab.Visual -> loadVisualColorMesh()
+            ResultsTab.Compare -> loadCompareColorMeshesIfNeeded()
+            ResultsTab.MyBody -> Unit
         }
-    }
-
-    private suspend fun loadHistoryTriple(scanId: String): Triple<ScanRecord?, ScanRecord?, ScanRecord?> {
-        val cur = freshScanRecord(scanId)
-            ?: scanHistoryRepository.getScanRecordById(scanId).getOrNull()
-            ?: return Triple(null, null, null)
-        val older = scanHistoryRepository
-            .getOlderScanRecordsBefore(Timestamp(Date(cur.timestamp)), limit = 2)
-            .getOrElse { emptyList() }
-        return Triple(
-            cur,
-            older.getOrNull(0)?.withMeasurements(),
-            older.getOrNull(1)?.withMeasurements()
-        )
-    }
-
-    private suspend fun loadFreshTriple(): Triple<ScanRecord?, ScanRecord?, ScanRecord?> {
-        val cur = scanResultRepository.latestResult
-            ?.takeIf { it.scanId != null && it.savedAtMillis != null }
-            ?.let { latest ->
-                scanHistoryRepository.buildScanRecordFromResponse(
-                    response = latest.response,
-                    scanId = latest.scanId.orEmpty(),
-                    savedAtMillis = latest.savedAtMillis ?: 0L,
-                )
-            }
-            ?: scanHistoryRepository.getLatestScan().getOrNull()
-            ?: return Triple(null, null, null)
-        val (prev, beforePrev) = scanHistoryRepository.getPreviousTwoScans()
-            .getOrElse { null to null }
-        return Triple(cur, prev?.withMeasurements(), beforePrev?.withMeasurements())
     }
 
     private fun freshScanRecord(scanId: String): ScanRecord? {
@@ -383,7 +385,7 @@ class ResultsViewModel(
     }
 
     override fun onCleared() {
-        scanResultRepository.selectedScanId = null
+        if (scanResultRepository.selectedScanId == selectedScanId) scanResultRepository.selectedScanId = null
         super.onCleared()
     }
 }

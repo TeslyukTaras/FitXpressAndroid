@@ -2,9 +2,11 @@ package com.hexis.bi.ui.avatar
 
 import android.util.LruCache
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 internal object ObjParser {
@@ -28,6 +30,8 @@ internal object ObjParser {
     private const val DEFAULT_VERTEX_GREY = 0.4f
 
     private const val MESH_CACHE_MAX_ENTRIES = 6
+
+    private val loadLocks = ConcurrentHashMap<String, Any>()
 
     private val meshCache = LruCache<String, ObjMesh>(MESH_CACHE_MAX_ENTRIES)
 
@@ -77,8 +81,21 @@ internal object ObjParser {
 
     fun parse(url: String, cacheDir: File, includeVertexColors: Boolean = false): ObjMesh {
         val cacheKey = if (includeVertexColors) "$url#colors" else url
-        meshCache.get(cacheKey)?.let { return it.withIndependentBuffers() }
+        return synchronized(loadLocks.computeIfAbsent(url) { Any() }) {
+            meshCache.get(cacheKey)?.withIndependentBuffers() ?: try {
+                parseUncached(url, cacheDir, includeVertexColors)
+                    .also { meshCache.put(cacheKey, it) }
+                    .withIndependentBuffers()
+            } catch (e: IOException) {
+                throw e
+            } catch (e: Exception) {
+                ObjDiskCache.evict(url, cacheDir)
+                throw e
+            }
+        }
+    }
 
+    private fun parseUncached(url: String, cacheDir: File, includeVertexColors: Boolean): ObjMesh {
         val vertices = ArrayList<FloatArray>()
         val colors = if (includeVertexColors) ArrayList<FloatArray>() else null
         var hasColors = false
@@ -142,7 +159,7 @@ internal object ObjParser {
         val buffer = triangles.toDirectFloatBuffer()
         val wireBuffer = wireLines.toDirectFloatBuffer()
 
-        val mesh = ObjMesh(
+        return ObjMesh(
             vertexBuffer = buffer,
             vertexCount = triangles.size / FLOATS_PER_VERTEX,
             wireVertexBuffer = wireBuffer,
@@ -151,8 +168,6 @@ internal object ObjParser {
             measurementGuide = measurementGuide,
             colorBuffer = triangleColors?.toDirectFloatBuffer(),
         )
-        meshCache.put(cacheKey, mesh)
-        return mesh.withIndependentBuffers()
     }
 
     // Two previews can render one cached mesh without sharing buffer positions.

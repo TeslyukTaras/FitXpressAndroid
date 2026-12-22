@@ -1,10 +1,8 @@
 package com.hexis.bi.ui.main.scan.results
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -14,7 +12,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
@@ -28,6 +25,7 @@ import com.hexis.bi.ui.base.BaseScreen
 import com.hexis.bi.ui.components.LightStatusBarIcons
 import com.hexis.bi.ui.main.body.components.BodyProportionInfoBottomSheet
 import com.hexis.bi.ui.main.scan.results.content.PersonalizeResultsDialog
+import com.hexis.bi.ui.main.scan.results.content.ResultsUnavailable
 import com.hexis.bi.ui.main.scan.results.content.ScanResultsContent
 import com.hexis.bi.ui.theme.screenBackground
 import org.koin.androidx.compose.koinViewModel
@@ -81,7 +79,7 @@ fun ResultsScreen(
                     }
                 },
                 actions = {
-                    if (!state.isLoading) IconButton(onClick = viewModel::showBodyProportionInfo) {
+                    if (state.isDisplayable) IconButton(onClick = viewModel::showBodyProportionInfo) {
                         Icon(
                             painter = painterResource(R.drawable.ic_info),
                             contentDescription = stringResource(R.string.cd_info),
@@ -95,12 +93,7 @@ fun ResultsScreen(
         },
     ) {
         if (!state.isDisplayable) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            ResultsUnavailable(loadFailed = state.loadFailed, onRetry = viewModel::retryLoad)
         } else {
             ScanResultsContent(
                 state = state,
