@@ -1256,6 +1256,13 @@
     <string name="scan_payment_issue_title">Payment Issue</string>
     <string name="scan_payment_issue_resolve">Resolve Issue</string>
     <string name="scan_payment_issue_message">Your subscription is on hold because of a payment problem. Resolve it to continue scanning. Your previous scans and results remain available.</string>
+    <string name="notif_body_scan_failed_title">Body scan failed</string>
+    <string name="notif_body_scan_failed_body">We couldn\'t process your last scan. Please scan again.</string>
+    <string name="notif_body_scan_blocked_body">Your last scan wasn\'t processed because your plan has no scans available. Check your subscription.</string>
+    <string name="scan_error_processing_retry">Your scan is still being processed. Check your connection and try again.</string>
+    <string name="scan_error_processing_later">We couldn\'t finish your scan yet. We\'ll keep trying in the background and send a message to your inbox when it\'s ready.</string>
+    <string name="scan_error_save_failed">Your scan is ready, but we couldn\'t save it. Please try again.</string>
+    <string name="scan_results_load_failed">Your scan is saved, but we couldn\'t open the results. Please try again.</string>
     <string name="scan_error_connection_retry">We lost the connection. We\'ll send your scan again.</string>
     <string name="confirm_pending_note">Your payment went through. We\'re still confirming your plan, which can take a moment. You can leave this screen.</string>
     <string name="insights_blocked_title">No insights yet</string>

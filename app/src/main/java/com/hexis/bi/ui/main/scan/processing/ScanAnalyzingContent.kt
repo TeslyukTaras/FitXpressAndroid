@@ -1,5 +1,6 @@
 package com.hexis.bi.ui.main.scan.processing
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -55,7 +56,7 @@ internal fun ScanAnalyzingContent(
     isComplete: Boolean,
     modifier: Modifier = Modifier,
     errorMessage: String? = null,
-    canRetake: Boolean = false,
+    @StringRes errorActionRes: Int = R.string.action_back,
     onErrorAction: () -> Unit = {},
     onProgressFinished: () -> Unit = {},
 ) {
@@ -139,9 +140,7 @@ internal fun ScanAnalyzingContent(
         if (hasError) {
             Spacer(Modifier.height(dimensionResource(R.dimen.spacer_xl)))
             AppPrimaryButton(
-                text = stringResource(
-                    if (canRetake) R.string.action_rescan else R.string.action_back,
-                ),
+                text = stringResource(errorActionRes),
                 onClick = onErrorAction,
                 modifier = Modifier
                     .fillMaxWidth()

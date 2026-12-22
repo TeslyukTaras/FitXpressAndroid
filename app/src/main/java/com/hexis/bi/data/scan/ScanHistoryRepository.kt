@@ -1,5 +1,6 @@
 package com.hexis.bi.data.scan
 
+import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -41,7 +42,7 @@ import com.hexis.bi.utils.constants.ScanFirestoreConstants.SUB_CIRCUMFERENCE_PAR
 import com.hexis.bi.utils.constants.ScanFirestoreConstants.SUB_FRONT_LINEAR_PARAMS
 import com.hexis.bi.utils.constants.ScanFirestoreConstants.SUB_SIDE_LINEAR_PARAMS
 import com.hexis.bi.utils.constants.ScanFirestoreConstants.SUB_SUBSCRIPTION_INFO
-import com.hexis.bi.utils.formatAsScanDocId
+import com.hexis.bi.utils.constants.ScanFlowConstants
 import com.hexis.bi.utils.snakeToCamel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -50,12 +51,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import timber.log.Timber
 import java.time.Duration
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * How much to load from Firestore for a scan query.
@@ -95,6 +100,8 @@ data class ScanRecord(
     val fatBodyMassKg: Float? = null,
 )
 
+class SavedScan(val id: String, val commit: Task<Void>)
+
 data class BodyProgressCache(
     val id: String,
     val modelUrl: String?,
@@ -105,6 +112,9 @@ class ScanHistoryRepository internal constructor(
     private val auth: FirebaseAuth,
     private val canonical: HealthLocalDataSource,
 ) {
+    private val snapshotMutex = Mutex()
+    private val savedDuringFetch = ConcurrentHashMap<Pair<String, String>, ScanRecord>()
+
     val updates: Flow<Unit> = canonical.changes
         .filter { it == HealthLocalDataSource.SOURCE_SCAN }
         .map { }
@@ -123,12 +133,14 @@ class ScanHistoryRepository internal constructor(
             .document(auth.currentUser?.uid ?: error("Not authenticated"))
             .collection(COLLECTION_SCANS)
 
-    /** @return the saved scan's document id (as used by [getScanRecordById] and `ScanRecord.id`). */
     suspend fun saveScan(
         response: MeasurementResponse,
-        savedAtMillis: Long = System.currentTimeMillis(),
-    ): Result<String> = runCatching {
-        val docId = Date(savedAtMillis).formatAsScanDocId()
+        scan: PendingScan,
+    ): Result<SavedScan> = runCatching {
+        val userId = scan.userId
+        val savedAtMillis = scan.startedAtMillis
+        val docId = scan.documentId
+        check(auth.currentUser?.uid == userId) { "The scan belongs to another account" }
         val scanRef = scansCollection().document(docId)
 
         val mainData = buildMap<String, Any?> {
@@ -157,7 +169,7 @@ class ScanHistoryRepository internal constructor(
         }.filterValues { it != null }
 
         val batch = firestore.batch()
-        batch.set(scanRef, mainData)
+        batch.set(scanRef, mainData, SetOptions.merge())
 
         response.circumferenceParams?.let {
             batch.set(
@@ -184,34 +196,27 @@ class ScanHistoryRepository internal constructor(
             )
         }
 
-        batch.commit().await()
+        val commit = batch.commit()
+        withTimeoutOrNull(ScanFlowConstants.SAVE_ACK_TIMEOUT_MS) { commit.await() }
+        if (!commit.isComplete) Timber.w("saveScan: %s is queued until the connection returns", docId)
+        check(auth.currentUser?.uid == userId) { "The account changed while the scan was being saved" }
         runCatching {
-            canonical.storeScans(
-                requireNotNull(auth.currentUser?.uid),
-                listOf(buildScanRecordFromResponse(response, docId, savedAtMillis).toCanonicalAggregate()),
-            )
+            val record = buildScanRecordFromResponse(response, docId, savedAtMillis)
+            snapshotMutex.withLock {
+                savedDuringFetch[userId to docId] = record
+                canonical.storeScans(userId, listOf(record.toCanonicalAggregate()))
+            }
         }.onFailure {
             if (it is CancellationException) throw it
             Timber.w(it, "saveScan: cached %s failed after the batch committed", docId)
         }
+        if (commit.isComplete) commit.await()
         Timber.d("saveScan: wrote %s with %d fields", docId, mainData.size)
-        docId
-    }
+        SavedScan(docId, commit)
+    }.onFailure { if (it is CancellationException) throw it }
 
     suspend fun getLatestScan(): Result<ScanRecord?> =
         fetchRecentScans(limit = 1, projection = ScanFetchProjection.FULL).map { it.firstOrNull() }
-
-    /**
-     * Returns the two scans that precede the just-persisted current scan, in order
-     * `(previous, beforePrevious)`. Call after saving a fresh scan so the Results
-     * screen can show deltas for both the latest and the prior reading.
-     *
-     * Either side may be null if the user doesn't have enough history yet.
-     */
-    suspend fun getPreviousTwoScans(): Result<Pair<ScanRecord?, ScanRecord?>> =
-        fetchRecentScans(limit = 3, projection = ScanFetchProjection.FULL).map { scans ->
-            scans.getOrNull(1) to scans.getOrNull(2)
-        }
 
     fun buildScanRecordFromResponse(
         response: MeasurementResponse,
@@ -336,13 +341,24 @@ class ScanHistoryRepository internal constructor(
                 canonical.logStats(uid)
                 return@singleFlight canonical.scans(uid).map { it.toScanRecord() }
             }
+            savedDuringFetch.keys.removeAll { it.first == uid }
             canonical.recordProviderCalls(uid, HealthLocalDataSource.SOURCE_SCAN, 1)
             val snapshot = scansCollection().orderBy(FIELD_SAVED_AT, Query.Direction.DESCENDING).get().await()
-            val records = buildProjectedScanRecords(snapshot.documents, ScanFetchProjection.FULL)
-            canonical.replaceScans(uid, records.map { it.toCanonicalAggregate() })
+            val fetched = buildProjectedScanRecords(snapshot.documents, ScanFetchProjection.FULL)
+            val records = snapshotMutex.withLock {
+                withSavedDuringFetch(uid, fetched).also { merged ->
+                    canonical.replaceScans(uid, merged.map { it.toCanonicalAggregate() })
+                }
+            }
             canonical.logStats(uid)
             records
         }
+    }
+
+    private fun withSavedDuringFetch(userId: String, fetched: List<ScanRecord>): List<ScanRecord> {
+        val fetchedIds = fetched.mapTo(mutableSetOf()) { it.id }
+        val missing = savedDuringFetch.filterKeys { (owner, id) -> owner == userId && id !in fetchedIds }.values
+        return (fetched + missing).sortedByDescending { it.timestamp }
     }
 
     private fun ScanRecord.project(projection: ScanFetchProjection): ScanRecord = when (projection) {

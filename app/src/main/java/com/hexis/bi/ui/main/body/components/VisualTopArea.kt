@@ -41,13 +41,13 @@ internal fun VisualTopArea(
     onScanSelected: (Long) -> Unit,
     modifier: Modifier = Modifier,
     showScanSelector: Boolean = true,
-    onAvatarReady: () -> Unit = {},
+    onAvatarSettled: () -> Unit = {},
 ) {
     Box(modifier = modifier) {
         BodyModelPreview(
             state = state,
             fullBodyFigureHeight = fullBodyFigureHeight,
-            onAvatarReady = onAvatarReady,
+            onAvatarSettled = onAvatarSettled,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(modelAreaHeight)
@@ -88,7 +88,7 @@ internal fun VisualTopArea(
 private fun BodyModelPreview(
     state: VisualState,
     fullBodyFigureHeight: Dp,
-    onAvatarReady: () -> Unit,
+    onAvatarSettled: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coloredModel = state.colorModel as? BodyVisualColorModel.Ready
@@ -108,7 +108,7 @@ private fun BodyModelPreview(
             selectedBodyPart = state.selectedBodyPart,
             fullBodyFigureHeight = fullBodyFigureHeight,
             visible = showBaseModel,
-            onAvatarReady = onAvatarReady,
+            onAvatarSettled = onAvatarSettled,
             onZoomChanged = { zoomLevel.floatValue = it },
         )
         coloredModel?.let { model ->
@@ -119,7 +119,7 @@ private fun BodyModelPreview(
                 fullBodyFigureHeight = fullBodyFigureHeight,
                 loadingMessageRes = R.string.body_visual_color_loading,
                 visible = showColorModel,
-                onAvatarReady = onAvatarReady,
+                onAvatarSettled = onAvatarSettled,
                 onZoomChanged = { zoomLevel.floatValue = it },
             )
         }
@@ -155,7 +155,7 @@ private fun BoxScope.ModelPreview(
     useModelVertexColors: Boolean = false,
     loadingMessageRes: Int = R.string.scan_results_avatar_loading,
     visible: Boolean = true,
-    onAvatarReady: () -> Unit = {},
+    onAvatarSettled: () -> Unit = {},
     onZoomChanged: (Float) -> Unit = {},
 ) {
     val modifier = Modifier
@@ -178,7 +178,7 @@ private fun BoxScope.ModelPreview(
         fullBodyFigureHeight = fullBodyFigureHeight,
         framingRegion = selectedBodyPart,
         loadingMessageRes = loadingMessageRes,
-        onAvatarReady = if (visible) onAvatarReady else null,
+        onAvatarSettled = if (visible) onAvatarSettled else null,
         onZoomChanged = if (visible) onZoomChanged else null,
     )
 }
