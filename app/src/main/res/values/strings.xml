@@ -236,6 +236,9 @@
     <string name="body_chart_legend_confirmed_scan">Confirmed Scan</string>
     <string name="body_chart_legend_confirmed">Confirmed</string>
     <string name="body_chart_legend_weekly_prediction">Weekly Prediction</string>
+    <string name="body_chart_no_scans_four_weeks">No scans in the last 4 weeks</string>
+    <string name="body_chart_no_scans_six_months">No scans in the last 6 months</string>
+    <string name="body_chart_no_scans_year">No scans in the last year</string>
     <string name="body_physique_drift">Physique Drift</string>
     <string name="body_physique_drift_period_week">this week</string>
     <string name="body_physique_drift_period_six_months">last 6 months</string>
