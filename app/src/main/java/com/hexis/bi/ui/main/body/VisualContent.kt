@@ -52,7 +52,7 @@ internal fun VisualContent(
     modifier: Modifier = Modifier,
     bottomClearance: Dp = Dp.Unspecified,
     showScanSelector: Boolean = true,
-    onAvatarSettled: () -> Unit = {},
+    onAvatarReady: () -> Unit = {},
     footer: (@Composable () -> Unit)? = null,
 ) {
     val horizontalPadding = dimensionResource(R.dimen.padding_medium)
@@ -109,7 +109,7 @@ internal fun VisualContent(
                     onBodyPartSelected = onBodyPartSelected,
                     onScanSelected = onScanSelected,
                     showScanSelector = showScanSelector,
-                    onAvatarSettled = onAvatarSettled,
+                    onAvatarReady = onAvatarReady,
                     fullBodyFigureHeight = fullBodyFigureHeight,
                     modifier = Modifier
                         .fillMaxWidth()

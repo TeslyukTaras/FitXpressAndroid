@@ -2,13 +2,11 @@ package com.hexis.bi.data.scan
 
 import android.net.Uri
 import androidx.annotation.StringRes
-import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.storage.StorageException
 import com.hexis.bi.R
 import com.hexis.bi.data.telemetry.ScanFailureReason
 import com.hexis.bi.domain.subscription.ScanBlockReason
-import com.hexis.bi.utils.constants.ScanFlowConstants
 import com.hexis.bi.utils.constants.ScanPhotoConstants
 import com.hexis.bi.utils.constants.SubscriptionConstants
 import com.hexis.bi.data.scan.api.MeasurementResponse
@@ -19,7 +17,6 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,7 +24,7 @@ import timber.log.Timber
 
 sealed interface ScanProgress {
     data object Submitting : ScanProgress
-    data class Processing(val measurementId: String) : ScanProgress
+    data object Processing : ScanProgress
     data class Success(val response: MeasurementResponse) : ScanProgress
     data class Blocked(val reason: ScanBlockReason) : ScanProgress
 
@@ -41,8 +38,6 @@ sealed interface ScanProgress {
         val detail: String? = null,
         val retryable: Boolean = false,
         val measurementId: String? = null,
-        val isFinal: Boolean = false,
-        val isUnreachable: Boolean = false,
         val reason: ScanFailureReason,
     ) : ScanProgress
 }
@@ -63,11 +58,12 @@ class ThreeDLookRepository(
         weightKg: Float?,
         gender: String,
         age: Int,
+        resumeMeasurementId: String? = null,
     ): Flow<ScanProgress> = flow {
         Timber.d("submitScan: emitting Submitting")
         emit(ScanProgress.Submitting)
 
-        val id = api.createMeasurement(
+        val id = resumeMeasurementId ?: api.createMeasurement(
             scanId = scanId,
             frontPhoto = frontPhoto,
             sidePhoto = sidePhoto,
@@ -94,39 +90,28 @@ class ThreeDLookRepository(
         }
         Timber.d("submitScan: created measurement id=%s", id)
 
-        emitAll(awaitMeasurement(id))
-    }
+        emit(ScanProgress.Processing)
 
-    suspend fun deleteUploadedPhotos(scanId: String) = api.deleteUploadedPhotos(scanId)
-
-    fun awaitMeasurement(id: String): Flow<ScanProgress> = flow {
-        emit(ScanProgress.Processing(id))
-
-        var consecutiveFailures = 0
-        repeat(ScanFlowConstants.MAX_POLL_ATTEMPTS) { attempt ->
-            delay(ScanFlowConstants.POLL_INTERVAL_MS)
+        var attempts = 0
+        while (attempts < MAX_POLL_ATTEMPTS) {
+            attempts++
+            delay(POLL_INTERVAL_MS)
 
             val measurement = api.getMeasurement(id).getOrElse { e ->
-                consecutiveFailures++
-                val retryable = e.isTransientPollFailure()
-                Timber.w(e, "awaitMeasurement: poll #%d failed (%d in a row)", attempt + 1, consecutiveFailures)
-                if (retryable && consecutiveFailures < ScanFlowConstants.MAX_CONSECUTIVE_POLL_FAILURES) return@repeat
+                Timber.e(e, "submitScan: poll #%d failed", attempts)
                 emit(
                     ScanProgress.Failed(
                         R.string.scan_error_retrieve_failed,
                         e.scanFailureDetail(),
-                        retryable = retryable,
+                        retryable = e.isTransientScanFailure(),
                         measurementId = id,
-                        isFinal = e.isMissingMeasurement(),
-                        isUnreachable = e.isConnectivityFailure(),
                         reason = e.scanFailureReason(),
                     ),
                 )
                 return@flow
             }
-            consecutiveFailures = 0
 
-            Timber.d("awaitMeasurement: poll #%d status=%s", attempt + 1, measurement.status)
+            Timber.d("submitScan: poll #%d status=%s", attempts, measurement.status)
             when (measurement.status.lowercase()) {
                 STATUS_SUCCESSFUL -> {
                     emit(ScanProgress.Success(measurement))
@@ -138,20 +123,13 @@ class ThreeDLookRepository(
                         ?.distinct()
                         ?.joinToString("\n")
                         ?.takeIf { it.isNotBlank() }
-                    emit(
-                        ScanProgress.Failed(
-                            R.string.scan_error_processing_failed,
-                            details,
-                            measurementId = id,
-                            isFinal = true,
-                            reason = ScanFailureReason.MeasurementFailed,
-                        ),
-                    )
+                    emit(ScanProgress.Failed(R.string.scan_error_processing_failed, details, reason = ScanFailureReason.MeasurementFailed))
                     return@flow
                 }
+                // pending, in_progress — keep polling
             }
         }
-        Timber.e("awaitMeasurement: timed out after %d polls", ScanFlowConstants.MAX_POLL_ATTEMPTS)
+        Timber.e("submitScan: timed out after %d polls", MAX_POLL_ATTEMPTS)
         emit(
             ScanProgress.Failed(
                 R.string.scan_error_timeout,
@@ -241,6 +219,8 @@ class ThreeDLookRepository(
     }
 
     companion object {
+        private const val POLL_INTERVAL_MS = 4_000L
+        private const val MAX_POLL_ATTEMPTS = 60
         private const val STATUS_SUCCESSFUL = "successful"
         private const val STATUS_FAILED = "failed"
         private const val STATUS_ERROR = "error"
@@ -260,23 +240,12 @@ private fun Throwable.scanBlockReason(): ScanBlockReason? {
     }
 }
 
-private fun Throwable.isConnectivityFailure(): Boolean =
-    !(this is StorageException && httpResultCode in ScanPhotoConstants.HTTP_RESPONSE_CODES) && generateSequence(this) { it.cause }
-        .take(ScanFlowConstants.MAX_CAUSE_DEPTH)
-        .any { it is FirebaseNetworkException || (it is IOException && it !is FileNotFoundException) }
-
 private fun Throwable.isTransientScanFailure(): Boolean = when (this) {
-    is FirebaseFunctionsException -> code in ScanPhotoConstants.TRANSIENT_FUNCTION_CODES || isConnectivityFailure()
-    is StorageException -> errorCode == StorageException.ERROR_RETRY_LIMIT_EXCEEDED || isConnectivityFailure()
-    else -> isConnectivityFailure()
+    is FirebaseFunctionsException -> code in ScanPhotoConstants.TRANSIENT_FUNCTION_CODES
+    is StorageException -> errorCode == StorageException.ERROR_RETRY_LIMIT_EXCEEDED
+    is IOException -> true
+    else -> false
 }
-
-private fun Throwable.isMissingMeasurement(): Boolean =
-    this is FirebaseFunctionsException && code == FirebaseFunctionsException.Code.NOT_FOUND
-
-private fun Throwable.isTransientPollFailure(): Boolean =
-    isTransientScanFailure() ||
-            (this is FirebaseFunctionsException && code == FirebaseFunctionsException.Code.INTERNAL)
 
 private fun Throwable.scanFailureReason(): ScanFailureReason = when (this) {
     is FirebaseFunctionsException -> when (code) {
@@ -284,7 +253,7 @@ private fun Throwable.scanFailureReason(): ScanFailureReason = when (this) {
         FirebaseFunctionsException.Code.PERMISSION_DENIED -> ScanFailureReason.Unauthorized
         FirebaseFunctionsException.Code.UNAVAILABLE -> ScanFailureReason.NetworkError
         FirebaseFunctionsException.Code.DEADLINE_EXCEEDED -> ScanFailureReason.Timeout
-        else -> if (cause is IOException) ScanFailureReason.NetworkError else ScanFailureReason.HttpError
+        else -> ScanFailureReason.HttpError
     }
     is StorageException -> when (errorCode) {
         StorageException.ERROR_RETRY_LIMIT_EXCEEDED -> ScanFailureReason.NetworkError
@@ -295,5 +264,5 @@ private fun Throwable.scanFailureReason(): ScanFailureReason = when (this) {
     is FileNotFoundException -> ScanFailureReason.PhotoLoadFailed
     is SocketTimeoutException -> ScanFailureReason.Timeout
     is IOException -> ScanFailureReason.NetworkError
-    else -> if (isConnectivityFailure()) ScanFailureReason.NetworkError else ScanFailureReason.Unknown
+    else -> ScanFailureReason.Unknown
 }

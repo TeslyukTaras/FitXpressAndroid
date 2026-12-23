@@ -45,7 +45,6 @@ data class ResultsState(
     val selectedTab: ResultsTab = ResultsTab.Visual,
     val isMetric: Boolean = true,
     val isLoading: Boolean = true,
-    val loadFailed: Boolean = false,
     val visual: VisualState = VisualState(),
     val compare: CompareState = CompareState(),
     val bodyProportion: BodyProportionState = BodyProportionState(),

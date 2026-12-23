@@ -16,7 +16,6 @@ import android.view.TextureView
 import android.view.VelocityTracker
 import android.view.View
 import com.hexis.bi.domain.body.BodyMeasurementRegion
-import com.hexis.bi.utils.constants.ScanFlowConstants
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
@@ -81,7 +80,6 @@ private interface MetricAvatarRenderHost {
     fun setZoomLevelListener(listener: ((Float) -> Unit)?)
     fun setRenderFailureListener(listener: (() -> Unit)?)
     fun setOnFirstFrameRendered(listener: (() -> Unit)?)
-    fun restartRendering()
 }
 
 
@@ -99,9 +97,7 @@ internal class MetricAvatarTextureView(
     private var lastCentroidY = 0f
     private var twoFingerActive = false
     private var gestureLastSpan = 0f
-    @Volatile
     private var renderThread: HandlerThread? = null
-    @Volatile
     private var renderHandler: Handler? = null
     private var eglDisplay: EGLDisplay? = null
     private var eglContext: EGLContext? = null
@@ -110,7 +106,6 @@ internal class MetricAvatarTextureView(
     private var renderFailureListener: (() -> Unit)? = null
     private var onFirstFrameRendered: (() -> Unit)? = null
     private var pendingFirstFrameNotify = false
-    private var firstFrameToken = 0
     private var animationFrameScheduled = false
     private val pendingEvents = mutableListOf<() -> Unit>()
     private val compareRenderNotify: () -> Unit = { requestRenderOnThread() }
@@ -232,37 +227,10 @@ internal class MetricAvatarTextureView(
         // a second surface update — while the GL layer is still alpha 0 the platform may not draw
         // (and therefore not deliver) that second update until an unrelated invalidation (a touch),
         // which left the loader stuck on screen until the user interacted with it.
-        notifyFirstFrameIfPending()
-    }
-
-    private fun notifyFirstFrameIfPending() {
-        if (!pendingFirstFrameNotify) return
-        pendingFirstFrameNotify = false
-        onFirstFrameRendered?.invoke()
-    }
-
-    private fun queueFirstFrame(applyMesh: () -> Unit) {
-        pendingFirstFrameNotify = true
-        val token = ++firstFrameToken
-        queueRenderEvent {
-            applyMesh()
-            if (drawFrame()) mainHandler.postDelayed(
-                {
-                    if (token == firstFrameToken) {
-                        invalidate()
-                        notifyFirstFrameIfPending()
-                    }
-                },
-                ScanFlowConstants.AVATAR_FIRST_FRAME_FALLBACK_MS,
-            )
+        if (pendingFirstFrameNotify) {
+            pendingFirstFrameNotify = false
+            onFirstFrameRendered?.invoke()
         }
-    }
-
-    override fun restartRendering() {
-        val surface = surfaceTexture?.takeIf { isAvailable } ?: return
-        stopRenderThread()
-        val (renderWidth, renderHeight) = applySupersampledBufferSize(surface, width, height)
-        startRenderThread(surface, renderWidth, renderHeight)
     }
 
     private fun startRenderThread(surface: SurfaceTexture, width: Int, height: Int) {
@@ -302,10 +270,8 @@ internal class MetricAvatarTextureView(
 
     private fun handleRenderThreadInitFailure(thread: HandlerThread) {
         releaseEgl()
-        if (renderThread === thread) {
-            renderHandler = null
-            renderThread = null
-        }
+        renderHandler = null
+        renderThread = null
         thread.quitSafely()
         notifyRenderFailure()
     }
@@ -354,19 +320,18 @@ internal class MetricAvatarTextureView(
         if (dyaw != 0f || dpitch != 0f) avatarRenderer.rotateBy(dyaw, dpitch)
     }
 
-    private fun drawFrame(): Boolean {
+    private fun drawFrame() {
         animationFrameScheduled = false
-        val display = eglDisplay ?: return false
-        val surface = eglSurface ?: return false
+        val display = eglDisplay ?: return
+        val surface = eglSurface ?: return
         drainPendingRotation()
         avatarRenderer.onDrawFrame()
         if (!EGL14.eglSwapBuffers(display, surface)) {
             Timber.w("Metric avatar EGL swap failed: error=%s", eglErrorString())
             notifyRenderFailure()
-            return false
+            return
         }
         scheduleAnimationFrameIfNeeded()
-        return true
     }
 
     private fun scheduleAnimationFrameIfNeeded() {
@@ -502,15 +467,21 @@ internal class MetricAvatarTextureView(
     }
 
     override fun applyLoadedMesh(mesh: ObjMesh, yawDeg: Float, pitchDeg: Float) {
-        queueFirstFrame {
+        pendingFirstFrameNotify = true
+        queueRenderEvent {
             avatarRenderer.setRotationLink(null)
             avatarRenderer.setBaseOrientation(yawDeg, pitchDeg)
             avatarRenderer.setMesh(mesh)
+            drawFrame()
         }
     }
 
     override fun applyLoadedMeshForCompare(mesh: ObjMesh) {
-        queueFirstFrame { avatarRenderer.setMesh(mesh) }
+        pendingFirstFrameNotify = true
+        queueRenderEvent {
+            avatarRenderer.setMesh(mesh)
+            drawFrame()
+        }
     }
 
     override fun setCompareRotationLink(link: CompareRotationLink?) {

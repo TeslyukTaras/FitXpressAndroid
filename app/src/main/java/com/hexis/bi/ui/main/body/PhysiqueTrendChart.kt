@@ -64,7 +64,6 @@ internal object PhysiqueTrendChart {
             yAxisMinimum = if (composition) lower else -yAxisBound,
             isComposition = composition,
             gridLines = gridLines,
-            hasOnlyOlderScans = confirmed.isNotEmpty() && visible.isEmpty(),
         )
     }
 
@@ -80,13 +79,11 @@ internal object PhysiqueTrendChart {
         BodyTimeRange.FourWeeks -> {
             val lastDay = days.lastOrNull()?.date?.let(LocalDate::parse) ?: today
             val dueDay = lastDay.plusDays(BodyConstants.SCAN_CADENCE_DAYS)
-            val scheduledEnd = when {
+            val end = when {
                 days.size < PredictionConstants.MIN_BUCKETS -> lastDay
                 today.isAfter(dueDay) -> dueDay.plusDays(BodyConstants.SCAN_CADENCE_DAYS)
                 else -> dueDay
             }
-            val end = generateSequence(scheduledEnd) { it.plusDays(BodyConstants.SCAN_CADENCE_DAYS) }
-                .first { !it.isBefore(today) }
             Window(end.minusDays(BodyConstants.FOUR_WEEK_SPAN_DAYS), end)
         }
     }

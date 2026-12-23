@@ -4,8 +4,6 @@ import com.hexis.bi.data.telemetry.MarketingAnalytics
 import android.app.Activity
 import android.app.Application
 import android.graphics.Color
-import android.net.ConnectivityManager
-import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -24,8 +22,6 @@ import com.hexis.bi.data.terra.TerraSdkSync
 import com.hexis.bi.data.subscription.billing.CurrentActivityProvider
 import com.hexis.bi.data.notification.NotificationInboxRepository
 import com.hexis.bi.data.reminder.ScanReminderScheduler
-import com.hexis.bi.data.scan.PendingScanRepository
-import com.hexis.bi.data.scan.ScanPhotoStore
 import com.hexis.bi.data.reminder.ScanReminderWorkRunner
 import com.hexis.bi.data.store.PendingFirestoreCacheWipe
 import com.hexis.bi.data.telemetry.Telemetry
@@ -77,8 +73,6 @@ class App : Application(), KoinComponent {
         }
         TerraSdkSync.accessCheck = get<HealthDataGate>()::sdkPullRange
         trackSignedInUser()
-        resumeScansWhenOnline()
-        get<ScanPhotoStore>().clear()
         SystemNotificationHelper.createChannels(this)
         scanReminderScheduler().onNotificationSettingsOrScanChanged()
         registerActivityLifecycleCallbacks(KeepScreenOn)
@@ -89,25 +83,9 @@ class App : Application(), KoinComponent {
     private fun trackSignedInUser() {
         val telemetry = get<Telemetry>()
         val countryBackfill = get<CountryBackfill>()
-        val pendingScans = get<PendingScanRepository>()
         get<FirebaseAuth>().addAuthStateListener { auth ->
             telemetry.identify(auth.currentUser?.uid)
-            if (auth.currentUser != null) {
-                backfillScope.launch { countryBackfill.run() }
-                pendingScans.resumeUnfinished()
-            }
-        }
-    }
-
-    private fun resumeScansWhenOnline() {
-        val pendingScans = get<PendingScanRepository>()
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = pendingScans.resumeUnfinished()
-        }
-        try {
-            getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback)
-        } catch (e: RuntimeException) {
-            Timber.w(e, "Could not watch the network; scans resume when the app is reopened")
+            if (auth.currentUser != null) backfillScope.launch { countryBackfill.run() }
         }
     }
 

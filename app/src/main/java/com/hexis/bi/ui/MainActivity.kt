@@ -22,7 +22,6 @@ import com.hexis.bi.data.terra.TerraManagerHolder
 import com.hexis.bi.data.terra.TerraSdkConnectionOwnership
 import com.hexis.bi.data.terra.TerraSdkSync
 import com.hexis.bi.domain.subscription.HealthDataAccess
-import com.hexis.bi.data.scan.PendingScanRepository
 import com.hexis.bi.ui.navigation.AppNavGraph
 import com.hexis.bi.ui.theme.NocturnePulseTheme
 import com.hexis.bi.ui.update.UpdateRequiredGate
@@ -44,7 +43,6 @@ class MainActivity : ComponentActivity() {
     private val healthSyncScheduler: HealthSyncScheduler by inject()
     private val terraSdkConnectionOwnership: TerraSdkConnectionOwnership by inject()
     private val healthDataGate: HealthDataGate by inject()
-    private val pendingScanRepository: PendingScanRepository by inject()
 
     private var lastAuthUid: String? = null
 
@@ -104,7 +102,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        pendingScanRepository.resumeUnfinished()
         val uid = firebaseAuth.currentUser?.uid
         lifecycleScope.launch {
             terraManagerHolder.init(activity = this@MainActivity, referenceId = uid)

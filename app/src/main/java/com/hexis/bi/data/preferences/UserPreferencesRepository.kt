@@ -137,10 +137,8 @@ class UserPreferencesRepository(
     suspend fun clearAccountData() {
         store.edit { prefs ->
             val keepOnboarding = prefs[k.onboardingShown] == true
-            val unfinishedScans = prefs[k.pendingScans]
             prefs.clear()
             if (keepOnboarding) prefs[k.onboardingShown] = true
-            unfinishedScans?.let { prefs[k.pendingScans] = it }
         }
     }
 }
