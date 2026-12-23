@@ -49,10 +49,8 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.viewinterop.AndroidView
 import com.hexis.bi.R
 import com.hexis.bi.domain.body.BodyMeasurementRegion
-import com.hexis.bi.utils.constants.ScanFlowConstants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -94,8 +92,8 @@ internal fun MetricAvatarPreview(
     initialYawDegrees: Float = 0f,
     initialPitchDegrees: Float = INITIAL_PITCH_DEG,
     compareRotationLink: CompareRotationLink? = null,
-    /** Invoked on the main thread once the avatar is visible or has failed to load. */
-    onAvatarSettled: (() -> Unit)? = null,
+    /** Invoked on the main thread when the mesh is loaded and the GL surface is visible (opaque). */
+    onAvatarReady: (() -> Unit)? = null,
     onZoomChanged: ((Float) -> Unit)? = null,
     /** Visual tab: model-space auto-framing region. Null keeps the default camera/orientation behavior. */
     framingRegion: BodyMeasurementRegion? = null,
@@ -106,7 +104,7 @@ internal fun MetricAvatarPreview(
 ) {
     val context = LocalContext.current
     val latestOnInteraction by rememberUpdatedState(onInteractionChanged)
-    val latestOnAvatarSettled by rememberUpdatedState(onAvatarSettled)
+    val latestOnAvatarReady by rememberUpdatedState(onAvatarReady)
     val latestOnZoomChanged by rememberUpdatedState(onZoomChanged)
     val renderHost = remember(context) {
         MetricAvatarTextureView(context) { latestOnInteraction(it) }
@@ -115,8 +113,9 @@ internal fun MetricAvatarPreview(
     // Wait for a rendered frame to avoid a white flash on model switches.
     var firstFrameReady by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
-    var renderFailed by remember { mutableStateOf(false) }
-    val hasFailed = renderFailed || loadState == MetricAvatarLoadState.Error
+    val latestRenderFailure by rememberUpdatedState {
+        loadState = MetricAvatarLoadState.Error
+    }
 
     LaunchedEffect(renderHost, showSkinAreas) { renderHost.setShowSkinAreas(showSkinAreas) }
     LaunchedEffect(renderHost, drawBackground) { renderHost.setDrawBackground(drawBackground) }
@@ -143,11 +142,8 @@ internal fun MetricAvatarPreview(
 
     DisposableEffect(renderHost) {
         renderHost.setZoomLevelListener { latestOnZoomChanged?.invoke(it) }
-        renderHost.setRenderFailureListener { renderFailed = true }
-        renderHost.setOnFirstFrameRendered {
-            firstFrameReady = true
-            renderFailed = false
-        }
+        renderHost.setRenderFailureListener { latestRenderFailure() }
+        renderHost.setOnFirstFrameRendered { firstFrameReady = true }
         renderHost.onResumeHost()
         onDispose {
             renderHost.setZoomLevelListener(null)
@@ -162,9 +158,9 @@ internal fun MetricAvatarPreview(
         onDispose { renderHost.setCompareRotationLink(null) }
     }
 
-    LaunchedEffect(firstFrameReady, hasFailed, modelUrl, useModelVertexColors, reloadKey) {
-        if (firstFrameReady || hasFailed) {
-            latestOnAvatarSettled?.invoke()
+    LaunchedEffect(firstFrameReady, modelUrl, useModelVertexColors, reloadKey) {
+        if (firstFrameReady) {
+            latestOnAvatarReady?.invoke()
         }
     }
 
@@ -176,7 +172,10 @@ internal fun MetricAvatarPreview(
         loadState = MetricAvatarLoadState.Loading
         firstFrameReady = false
         try {
-            val mesh = loadMeshWithRetry(context, modelUrl, useModelVertexColors)
+            val cacheDir = context.cacheDir
+            val mesh = withContext(Dispatchers.IO) {
+                ObjParser.parse(modelUrl, cacheDir, includeVertexColors = useModelVertexColors)
+            }
             if (compareRotationLink != null) {
                 renderHost.applyLoadedMeshForCompare(mesh)
             } else {
@@ -186,7 +185,12 @@ internal fun MetricAvatarPreview(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.e(e, "Metric avatar OBJ load failed useColors=%s", useModelVertexColors)
+            Timber.w(
+                e,
+                "Metric avatar OBJ load failed model=%s useColors=%s",
+                modelUrl,
+                useModelVertexColors
+            )
             loadState = MetricAvatarLoadState.Error
         }
     }
@@ -221,18 +225,12 @@ internal fun MetricAvatarPreview(
             factory = { renderHost.view },
         )
         when {
-            hasFailed -> {
+            loadState == MetricAvatarLoadState.Error -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AvatarRetryButton(
-                        onClick = {
-                            if (renderFailed) renderHost.restartRendering()
-                            renderFailed = false
-                            reloadKey++
-                        },
-                    )
+                    AvatarRetryButton(onClick = { reloadKey++ })
                 }
             }
 
@@ -289,38 +287,14 @@ internal fun MetricAvatarStatusText(
     )
 }
 
-private suspend fun loadMeshWithRetry(
-    context: Context,
-    modelUrl: String,
-    includeVertexColors: Boolean,
-): ObjMesh {
-    repeat(ScanFlowConstants.AVATAR_LOAD_ATTEMPTS - 1) { attempt ->
-        try {
-            return loadMesh(context, modelUrl, includeVertexColors)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.w(e, "Metric avatar OBJ load attempt %d failed", attempt + 1)
-            delay(ScanFlowConstants.AVATAR_LOAD_RETRY_DELAY_MS * (attempt + 1))
-        }
-    }
-    return loadMesh(context, modelUrl, includeVertexColors)
-}
-
-private suspend fun loadMesh(
-    context: Context,
-    modelUrl: String,
-    includeVertexColors: Boolean,
-): ObjMesh = withContext(Dispatchers.IO) {
-    ObjParser.parse(modelUrl, context.cacheDir, includeVertexColors)
-}
-
 internal suspend fun prefetchMetricAvatarModel(
     context: Context,
     modelUrl: String,
     includeVertexColors: Boolean = false,
 ) {
-    loadMesh(context, modelUrl, includeVertexColors)
+    withContext(Dispatchers.IO) {
+        ObjParser.parse(modelUrl, context.cacheDir, includeVertexColors)
+    }
 }
 
 @Composable

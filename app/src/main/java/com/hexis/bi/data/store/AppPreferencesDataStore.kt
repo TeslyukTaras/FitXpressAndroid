@@ -26,7 +26,6 @@ object AppPreferencesKeys {
         val scanReminderNudgeSent = stringPreferencesKey("scan_reminder_nudge_sent")
         val scanReminderMissedSent = stringPreferencesKey("scan_reminder_missed_sent")
         val askedNotifPermissionUids = stringSetPreferencesKey("asked_notif_permission_uids")
-        val pendingScans = stringPreferencesKey("pending_scans")
         val bodyVisualMode = stringPreferencesKey("body_visual_mode")
         val personalizeResultsHintShown = booleanPreferencesKey("personalize_results_hint_shown")
         val medicalDisclaimerAcknowledgedAt = longPreferencesKey("medical_disclaimer_acknowledged_at")

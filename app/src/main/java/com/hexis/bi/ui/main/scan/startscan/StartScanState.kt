@@ -10,35 +10,25 @@ data class ScanInstruction(
     val completed: Boolean = false,
 )
 
-enum class ScanErrorAction(@StringRes val labelRes: Int) {
-    Back(R.string.action_back),
-    Retake(R.string.action_rescan),
-    Retry(R.string.action_retry),
-}
-
 data class StartScanState(
     val currentStep: Int = 1,
     val voiceVolume: Float = 0.7f,
     val steps: List<List<ScanInstruction>> = defaultSteps,
     val isComplete: Boolean = false,
-    val completedScanId: String? = null,
-    val resultsRevealed: Boolean = false,
     val scanProgress: ScanProgress? = null,
     val isPreparingResults: Boolean = false,
     val scanErrorMessage: String? = null,
     val shouldLaunchCamera: Boolean = false,
     val shouldNavigateBack: Boolean = false,
-    val errorAction: ScanErrorAction = ScanErrorAction.Back,
+    val retakeOnErrorDismiss: Boolean = false,
     val showPersonalizeResultsHint: Boolean = false,
     val blockedReason: ScanBlockReason? = null,
+    val retrySameCapture: Boolean = false,
 ) {
     val isProcessing: Boolean
         get() = isPreparingResults ||
                 scanProgress is ScanProgress.Submitting ||
                 scanProgress is ScanProgress.Processing
-
-    val isIdle: Boolean
-        get() = !isProcessing && !isComplete && scanErrorMessage == null && !shouldNavigateBack
 }
 
 private val defaultSteps = listOf(

@@ -43,7 +43,7 @@ internal fun ScanResultsContent(
     state: ResultsState,
     actions: ScanResultsActions,
     modifier: Modifier = Modifier,
-    onAvatarSettled: () -> Unit = {},
+    onAvatarReady: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Spacer(Modifier.height(dimensionResource(R.dimen.spacer_s)))
@@ -79,7 +79,7 @@ internal fun ScanResultsContent(
                         onScanSelected = actions.onVisualScanSelected,
                         showScanSelector = false,
                         bottomClearance = bottomClearance,
-                        onAvatarSettled = onAvatarSettled,
+                        onAvatarReady = onAvatarReady,
                         footer = { MedicalDisclaimerFooter() },
                         modifier = Modifier.weight(1f),
                     )
@@ -102,7 +102,7 @@ internal fun ScanResultsContent(
                         proportionState = state.bodyProportion,
                         isMetric = state.isMetric,
                         bottomClearance = bottomClearance,
-                        onAvatarSettled = onAvatarSettled,
+                        onAvatarReady = onAvatarReady,
                         onInfoClick = actions.onInfoClick,
                         footer = { MedicalDisclaimerFooter() },
                         modifier = Modifier.weight(1f),

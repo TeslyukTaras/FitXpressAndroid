@@ -42,14 +42,6 @@ enum class BodyTimeRange {
         }
 
     @get:StringRes
-    val noScansMessageRes: Int
-        get() = when (this) {
-            FourWeeks -> R.string.body_chart_no_scans_four_weeks
-            SixMonths -> R.string.body_chart_no_scans_six_months
-            OneYear -> R.string.body_chart_no_scans_year
-        }
-
-    @get:StringRes
     val periodLabelRes: Int
         get() = when (this) {
             FourWeeks -> R.string.body_physique_drift_period_week
@@ -223,7 +215,6 @@ data class BodyChartData(
     val gridLines: List<Float> = BodyConstants.DEFAULT_GRID_LINES,
     val yAxisMinimum: Float = -yAxisBound,
     val isComposition: Boolean = false,
-    val hasOnlyOlderScans: Boolean = false,
 )
 
 data class BodyState(
