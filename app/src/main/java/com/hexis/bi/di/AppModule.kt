@@ -49,6 +49,9 @@ import com.hexis.bi.data.reminder.ScanReminderScheduler
 import com.hexis.bi.data.reminder.ScanReminderSchedulerImpl
 import com.hexis.bi.data.reminder.ScanReminderWorkRunner
 import com.hexis.bi.data.body.PhysiquePredictionRepository
+import com.hexis.bi.data.scan.PendingScanRepository
+import com.hexis.bi.data.scan.ScanPhotoStore
+import com.hexis.bi.data.scan.PendingScanStore
 import com.hexis.bi.data.scan.ScanHistoryRepository
 import com.hexis.bi.data.scan.ScanResultRepository
 import com.hexis.bi.data.health.access.HealthDataGate
@@ -124,9 +127,11 @@ import com.hexis.bi.ui.main.settings.scanpreferences.ScanPreferencesViewModel
 import com.hexis.bi.utils.constants.NetworkConstants.HTTP_TIMEOUT_SECONDS
 import com.hexis.bi.utils.permissions.NotificationPermissionCoordinator
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import timber.log.Timber
 import org.koin.android.ext.koin.androidApplication
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
@@ -224,7 +229,8 @@ val appModule = module {
     single { WorkManager.getInstance(androidContext()) }
     single<HealthSyncScheduler> { WorkManagerHealthSyncScheduler(get()) }
     single { IntelligenceCoordinator(get(), get(), get(), get(), get(), get(), get()) }
-    single { SessionCleaner(get(), get(), get(), get(), get(), get(), get(), get(), androidContext()) }
+    single { ScanPhotoStore(androidContext()) }
+    single { SessionCleaner(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), androidContext()) }
     single<SuitRepository> { UserProfileSuitRepository(get()) }
     single<UserRepository> { FirestoreUserRepository(get(), get(), androidContext()) }
     single { CountryBackfill(androidContext(), get()) }
@@ -241,6 +247,20 @@ val appModule = module {
     single { ThreeDLookRepository(get(), get()) }
     single { ScanResultRepository() }
     single { ScanHistoryRepository(get(), get(), get()) }
+    single { PendingScanStore(get()) }
+    single {
+        PendingScanRepository(
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler { _, e -> Timber.e(e, "Background scan work failed") }),
+        )
+    }
     single { PhysiquePredictionRepository(get(), get()) }
     single { OrderDraftHolder() }
     single<OrderRepository> { FirestoreOrderRepository(get(), get()) }
@@ -326,7 +346,7 @@ val appModule = module {
     viewModel { InsightsViewModel(androidApplication(), get(), get(), get()) }
     viewModel { RecompositionViewModel(androidApplication(), get(), get()) }
     viewModel { ScanViewModel(androidApplication(), get()) }
-    viewModel { StartScanViewModel(androidApplication(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { StartScanViewModel(androidApplication(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { ResultsViewModel(androidApplication(), get(), get(), get(), get(), get()) }
     viewModel { SuitSizeResultsViewModel(androidApplication(), get(), get(), get(), get()) }
     viewModel { ShippingDetailsViewModel(androidApplication(), get(), get(), get()) }

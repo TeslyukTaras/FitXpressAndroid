@@ -60,7 +60,7 @@ internal fun MyBodyContent(
     isMetric: Boolean,
     modifier: Modifier = Modifier,
     bottomClearance: Dp = Dp.Unspecified,
-    onAvatarReady: () -> Unit = {},
+    onAvatarSettled: () -> Unit = {},
     onInfoClick: () -> Unit = {},
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -92,7 +92,7 @@ internal fun MyBodyContent(
                 proportionState = proportionState,
                 height = modelAreaHeight,
                 fullBodyFigureHeight = fullBodyFigureHeight,
-                onAvatarReady = onAvatarReady,
+                onAvatarSettled = onAvatarSettled,
                 modifier = Modifier.fillMaxWidth(),
             )
             BodyProportionCard(
@@ -114,7 +114,7 @@ private fun MyBodyModelArea(
     proportionState: BodyProportionState,
     height: Dp,
     fullBodyFigureHeight: Dp,
-    onAvatarReady: () -> Unit,
+    onAvatarSettled: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -134,7 +134,7 @@ private fun MyBodyModelArea(
             visualState = visualState,
             proportionState = proportionState,
             fullBodyFigureHeight = fullBodyFigureHeight,
-            onAvatarReady = onAvatarReady,
+            onAvatarSettled = onAvatarSettled,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -147,7 +147,7 @@ private fun BodyProportionModel(
     visualState: VisualState,
     proportionState: BodyProportionState,
     fullBodyFigureHeight: Dp,
-    onAvatarReady: () -> Unit,
+    onAvatarSettled: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val modelUrl = visualState.latestModel3dUrl
@@ -184,7 +184,7 @@ private fun BodyProportionModel(
                         emptyList()
                     },
                     loadingMessageRes = R.string.scan_results_avatar_loading,
-                    onAvatarReady = onAvatarReady,
+                    onAvatarSettled = onAvatarSettled,
                 )
             }
         }

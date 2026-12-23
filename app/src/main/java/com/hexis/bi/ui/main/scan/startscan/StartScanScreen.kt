@@ -7,9 +7,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.drawWithContent
-import androidx.core.app.ActivityOptionsCompat
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -42,11 +40,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,29 +63,33 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import com.hexis.bi.R
 import com.hexis.bi.config.AppConfig
+import com.hexis.bi.domain.subscription.ScanBlockReason
 import com.hexis.bi.ui.base.BaseScreen
 import com.hexis.bi.ui.base.BaseTopBar
 import com.hexis.bi.ui.components.AppPrimaryButton
 import com.hexis.bi.ui.components.AppSlider
 import com.hexis.bi.ui.components.BodyGlassCard
+import com.hexis.bi.ui.main.body.BodyVisualMode
 import com.hexis.bi.ui.main.scan.ScanPurpose
 import com.hexis.bi.ui.main.scan.components.ScanChecklistSheet
 import com.hexis.bi.ui.main.scan.processing.ScanAnalyzingContent
 import com.hexis.bi.ui.main.scan.results.ResultsViewModel
-import com.hexis.bi.domain.subscription.ScanBlockReason
 import com.hexis.bi.ui.main.scan.results.content.PersonalizeResultsDialog
+import com.hexis.bi.ui.main.scan.results.content.ResultsUnavailable
 import com.hexis.bi.ui.main.scan.results.content.ScanResultsContent
 import com.hexis.bi.ui.main.scan.results.isDisplayable
 import com.hexis.bi.ui.main.scan.results.resultsActions
 import com.hexis.bi.ui.theme.NocturnePulseTheme
 import com.hexis.bi.ui.theme.screenBackground
 import com.hexis.bi.utils.constants.AnimationConstants
+import com.hexis.bi.utils.constants.ScanFlowConstants
 import com.hexis.bi.utils.gradientBackground
 import com.look.camera.sdk.SdkActivity
 import com.look.camera.sdk.data.LaunchOption
@@ -138,10 +142,10 @@ fun StartScanScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var bodyResultsReady by remember { mutableStateOf(false) }
-    var bodyProgressComplete by remember { mutableStateOf(false) }
+    var bodyResultsReady by remember(state.completedScanId) { mutableStateOf(false) }
+    var bodyProgressComplete by remember(state.completedScanId) { mutableStateOf(false) }
     var showChecklistSheet by remember(scanPurpose) {
-        mutableStateOf(scanPurpose == ScanPurpose.SuitSizeScan)
+        mutableStateOf(scanPurpose == ScanPurpose.SuitSizeScan && viewModel.canStartNewScan)
     }
 
     DisposableEffect(view) {
@@ -163,6 +167,7 @@ fun StartScanScreen(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
+        viewModel.onCameraActiveChanged(false)
         if (result.resultCode == Activity.RESULT_OK) {
             cameraOpening = false
         } else {
@@ -186,6 +191,7 @@ fun StartScanScreen(
         cameraOpening = true
         scope.launch {
             delay(AnimationConstants.CAMERA_HANDOFF_DELAY_MS)
+            viewModel.onCameraActiveChanged(true)
             cameraLauncher.launch(
                 SdkActivity.start(context, LaunchOption.POSE_RECOGNITION_BY_MYSELF),
                 ActivityOptionsCompat.makeCustomAnimation(context, R.anim.scan_fade_in, R.anim.scan_fade_out),
@@ -196,6 +202,7 @@ fun StartScanScreen(
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        viewModel.onCameraActiveChanged(false)
         if (granted) {
             launchCamera()
         } else {
@@ -212,18 +219,15 @@ fun StartScanScreen(
                 Manifest.permission.CAMERA,
             ) == PackageManager.PERMISSION_GRANTED
             if (hasCameraPermission) launchCamera()
-            else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            else {
+                viewModel.onCameraActiveChanged(true)
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
         }
     }
 
     LaunchedEffect(scanPurpose) {
-        viewModel.prepareForScan(scanPurpose)
-        if (scanPurpose == ScanPurpose.BodyScan) viewModel.startCamera()
-    }
-
-    LaunchedEffect(state.isComplete, scanPurpose) {
-        bodyResultsReady = false
-        bodyProgressComplete = false
+        viewModel.onScreenEntered(scanPurpose)
     }
 
     LaunchedEffect(state.blockedReason) {
@@ -239,10 +243,10 @@ fun StartScanScreen(
 
     val mode = scanMode(scanPurpose, state)
     val showBodyResults = mode == ScanMode.BodyRunning &&
-            state.isComplete && bodyProgressComplete && bodyResultsReady
+            state.isComplete && (state.resultsRevealed || (bodyProgressComplete && bodyResultsReady))
 
     LaunchedEffect(showBodyResults) {
-        if (showBodyResults) viewModel.onBodyResultsRevealed()
+        if (showBodyResults) viewModel.onResultsRevealed()
     }
 
     BaseScreen(
@@ -295,7 +299,9 @@ fun StartScanScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (state.isComplete) {
                         CompletedBodyScanResults(
+                            scanId = state.completedScanId,
                             onReadyChanged = { bodyResultsReady = it },
+                            onDisplayed = viewModel::onBodyResultsDisplayed,
                             revealed = showBodyResults,
                         )
                     }
@@ -309,7 +315,7 @@ fun StartScanScreen(
                             modifier = Modifier.fillMaxSize(),
                             isComplete = state.isComplete,
                             errorMessage = state.scanErrorMessage,
-                            canRetake = state.retakeOnErrorDismiss,
+                            errorActionRes = state.errorAction.labelRes,
                             onErrorAction = { viewModel.onErrorDismissed() },
                             onProgressFinished = { bodyProgressComplete = true },
                         )
@@ -335,7 +341,8 @@ fun StartScanScreen(
                             isComplete = state.isComplete,
                             errorMessage = state.scanErrorMessage,
                             onResults = onScanComplete,
-                            onRescan = viewModel::onRescan,
+                            errorActionRes = state.errorAction.labelRes,
+                            onErrorAction = viewModel::onErrorDismissed,
                         )
                     }
                 }
@@ -370,17 +377,30 @@ fun StartScanScreen(
 
 @Composable
 private fun CompletedBodyScanResults(
+    scanId: String?,
     onReadyChanged: (Boolean) -> Unit,
+    onDisplayed: () -> Unit,
     revealed: Boolean,
-    viewModel: ResultsViewModel = koinViewModel(),
+    viewModel: ResultsViewModel = koinViewModel(key = scanId),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var avatarReady by remember(state.visual.latestModel3dUrl) { mutableStateOf(false) }
+    var avatarSettled by remember(state.visual.latestModel3dUrl) { mutableStateOf(false) }
     val dataReady = state.isDisplayable
-    val needsAvatarFrame = !state.visual.latestModel3dUrl.isNullOrBlank()
-    val ready = dataReady && (!needsAvatarFrame || avatarReady)
+    var avatarWaitExpired by remember { mutableStateOf(false) }
+    LaunchedEffect(dataReady) {
+        if (dataReady) {
+            delay(ScanFlowConstants.AVATAR_REVEAL_TIMEOUT_MS)
+            avatarWaitExpired = true
+        }
+    }
+    val waitsForAvatar = !state.visual.latestModel3dUrl.isNullOrBlank() &&
+            state.visual.mode == BodyVisualMode.Base && !avatarSettled && !avatarWaitExpired
+    val ready = state.loadFailed || (dataReady && !waitsForAvatar)
     LaunchedEffect(ready) {
         onReadyChanged(ready)
+    }
+    LaunchedEffect(revealed, dataReady) {
+        if (revealed && dataReady) onDisplayed()
     }
     // Offset (not alpha) keeps the avatar's GL surface rendering its first frame while hidden.
     val slideDistancePx = with(LocalDensity.current) {
@@ -395,9 +415,11 @@ private fun CompletedBodyScanResults(
         ScanResultsContent(
             state = state,
             actions = viewModel.resultsActions(),
-            onAvatarReady = { avatarReady = true },
+            onAvatarSettled = { avatarSettled = true },
             modifier = Modifier.graphicsLayer { translationX = (1f - reveal) * slideDistancePx },
         )
+    } else if (revealed) {
+        ResultsUnavailable(loadFailed = state.loadFailed, onRetry = viewModel::retryLoad)
     }
 }
 
@@ -407,7 +429,8 @@ private fun SuitSizeScanAnalysisScreen(
     isComplete: Boolean,
     errorMessage: String?,
     onResults: () -> Unit,
-    onRescan: () -> Unit,
+    @StringRes errorActionRes: Int,
+    onErrorAction: () -> Unit,
 ) {
     val hasError = errorMessage != null
     Column(
@@ -440,11 +463,11 @@ private fun SuitSizeScanAnalysisScreen(
         AppPrimaryButton(
             text = stringResource(
                 when {
-                    hasError -> R.string.action_rescan
+                    hasError -> errorActionRes
                     else -> R.string.action_results
                 },
             ),
-            onClick = if (hasError) onRescan else onResults,
+            onClick = if (hasError) onErrorAction else onResults,
             enabled = hasError || isComplete,
             isLoading = isProcessing,
             trailingIcon = if (!hasError && isComplete) R.drawable.ic_arrow else null,
