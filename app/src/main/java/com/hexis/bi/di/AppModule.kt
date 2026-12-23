@@ -33,6 +33,7 @@ import com.hexis.bi.data.subscription.FirestoreSubscriptionRepository
 import com.hexis.bi.data.subscription.PlanCatalog
 import com.hexis.bi.data.subscription.FirstFreeScanConsent
 import com.hexis.bi.data.subscription.ScanGateConfig
+import com.hexis.bi.data.subscription.TestPlanApi
 import com.hexis.bi.data.subscription.billing.CurrentActivityProvider
 import com.hexis.bi.data.subscription.billing.PlayBilling
 import com.hexis.bi.data.subscription.SubscriptionRepository
@@ -113,6 +114,7 @@ import com.hexis.bi.ui.main.scan.ScanViewModel
 import com.hexis.bi.ui.main.scan.history.ScanHistoryViewModel
 import com.hexis.bi.ui.main.scan.results.ResultsViewModel
 import com.hexis.bi.ui.main.scan.startscan.StartScanViewModel
+import com.hexis.bi.ui.main.settings.DebugSettingsViewModel
 import com.hexis.bi.ui.main.settings.deleteaccount.DeleteAccountViewModel
 import com.hexis.bi.ui.main.settings.editprofile.EditProfileViewModel
 import com.hexis.bi.ui.main.settings.healthconnections.HealthConnectionsViewModel
@@ -179,6 +181,7 @@ val appModule = module {
     single { NotificationPermissionCoordinator(androidContext(), get(), get(), get(), get()) }
     single { EmailVerificationApi(get()) }
     single { AccountDeletionApi(get()) }
+    single { TestPlanApi(get()) }
     single<AuthRepository> { FirebaseAuthRepository(get(), get(), get(), androidContext(), get()) }
     single { HealthConnectPermissionChecker(androidContext()) }
     single { HealthDataGate(get(), get(), get(), get()) }
@@ -329,6 +332,7 @@ val appModule = module {
     viewModel { ShippingDetailsViewModel(androidApplication(), get(), get(), get()) }
     viewModel { (orderId: String) -> EditAddressViewModel(androidApplication(), get(), orderId) }
     viewModel { ScanHistoryViewModel(androidApplication(), get(), get()) }
+    viewModel { DebugSettingsViewModel(androidApplication(), get()) }
     viewModel { DeleteAccountViewModel(androidApplication(), get(), get(), get(), get(), get()) }
     viewModel { OnboardingViewModel(androidApplication(), get(), get(), get(), get(), get(), get(), get()) }
 }

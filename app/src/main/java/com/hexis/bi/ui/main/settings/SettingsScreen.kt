@@ -172,6 +172,7 @@ fun SettingsScreen(
                     )
                 }
                 items(groups) { group -> SettingsGroupSection(group) }
+                if (AppConfig.debugToolsVisible) item { DebugSettingsSection() }
                 item { Spacer(Modifier.height(dimensionResource(R.dimen.spacer_2xl))) }
             }
         }
@@ -196,6 +197,33 @@ fun SettingsScreen(
             MedicalDisclaimerSheet(onDismiss = { showMedicalDisclaimer = false })
         }
     }
+}
+
+@Composable
+private fun DebugSettingsSection(viewModel: DebugSettingsViewModel = koinViewModel()) {
+    val context = LocalContext.current
+    val message by viewModel.message.collectAsStateWithLifecycle()
+
+    LaunchedEffect(message) {
+        message?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearMessage()
+        }
+    }
+
+    SettingsGroupSection(
+        SettingsGroup(
+            titleRes = R.string.settings_group_debug,
+            items = listOf(
+                SettingsRow(
+                    R.drawable.ic_scan,
+                    R.string.debug_grant_test_plan,
+                    showChevron = false,
+                    onClick = viewModel::grantTestPlan,
+                ),
+            ),
+        ),
+    )
 }
 
 @Composable
