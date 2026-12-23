@@ -1,5 +1,11 @@
 package com.hexis.bi.ui.main.body.components
 
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +65,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.os.ConfigurationCompat
@@ -71,6 +78,7 @@ import com.hexis.bi.ui.main.body.BodyTimeRange
 import com.hexis.bi.ui.main.body.BodyTrendPhase
 import com.hexis.bi.ui.main.body.BodyTrendPoint
 import com.hexis.bi.ui.theme.NocturnePulseTheme
+import com.hexis.bi.utils.constants.AnimationConstants
 import com.hexis.bi.utils.constants.BodyConstants
 import com.hexis.bi.utils.constants.DateFormatConstants
 import java.text.SimpleDateFormat
@@ -449,6 +457,10 @@ internal fun BodyTrendChart(
                                     )
                                 }
                         ) {
+                            NoScansMessage(
+                                messageRes = timeRange.noScansMessageRes.takeIf { chart.hasOnlyOlderScans },
+                                modifier = Modifier.align(Alignment.Center),
+                            )
                             if (tooltipEntry != null) {
                                 Column(
                                     modifier = Modifier
@@ -659,6 +671,33 @@ private fun XAxisLabels(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun NoScansMessage(@StringRes messageRes: Int?, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = messageRes,
+        modifier = modifier,
+        transitionSpec = {
+            fadeIn(tween(AnimationConstants.TAB_CONTENT_FADE_IN_MS)) togetherWith
+                    fadeOut(tween(AnimationConstants.TAB_CONTENT_FADE_OUT_MS))
+        },
+        contentAlignment = Alignment.Center,
+        label = "noScansMessage",
+    ) { target ->
+        if (target != null) Text(
+            text = stringResource(target),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
+                .padding(
+                    horizontal = dimensionResource(R.dimen.spacer_s),
+                    vertical = dimensionResource(R.dimen.spacer_2xs),
+                ),
+        )
     }
 }
 

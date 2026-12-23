@@ -2,6 +2,8 @@ package com.hexis.bi.ui.avatar
 
 import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
@@ -14,12 +16,18 @@ internal object ObjDiskCache {
     private const val OBJ_URL_CONNECT_TIMEOUT_MS = 10_000
     private const val OBJ_URL_READ_TIMEOUT_MS = 15_000
 
+    private val HTTP_SUCCESS_CODES = 200..299
+
     private const val OBJ_DISK_CACHE_DIR = "metric_avatar_obj"
     private const val OBJ_DISK_CACHE_MAX_FILES = 16
     private const val OBJ_DISK_CACHE_MAX_BYTES = 64L * 1024L * 1024L
 
     fun clear(cacheDir: File) {
         File(cacheDir, OBJ_DISK_CACHE_DIR).listFiles()?.forEach { it.delete() }
+    }
+
+    fun evict(url: String, cacheDir: File) {
+        File(File(cacheDir, OBJ_DISK_CACHE_DIR), cacheFileName(url)).delete()
     }
 
     fun objFileReader(url: String, cacheDir: File): BufferedReader {
@@ -63,6 +71,11 @@ internal object ObjDiskCache {
         val connection = URL(url).openConnection().apply {
             connectTimeout = OBJ_URL_CONNECT_TIMEOUT_MS
             readTimeout = OBJ_URL_READ_TIMEOUT_MS
+        }
+        val status = (connection as? HttpURLConnection)?.responseCode
+        if (status != null && status !in HTTP_SUCCESS_CODES) {
+            connection.disconnect()
+            throw IOException("Model download failed with HTTP $status")
         }
         // Do not expose partial downloads to concurrent readers.
         val tmp = File.createTempFile("obj", ".tmp", dir)
