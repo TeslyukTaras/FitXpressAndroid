@@ -162,6 +162,10 @@
     <string name="settings_group_actions">Actions</string>
     <string name="settings_delete_account">Delete Account</string>
     <string name="settings_logout">Log Out</string>
+    <string name="settings_group_debug" translatable="false">Debug</string>
+    <string name="debug_grant_test_plan" translatable="false">Get test plan (100 scans)</string>
+    <string name="debug_test_plan_granted" translatable="false">Test plan added: 100 scans for 30 days</string>
+    <string name="debug_test_plan_failed" translatable="false">Could not add the test plan: %1$s</string>
     <string name="delete_account_dialog_title">Delete account?</string>
     <string name="delete_account_dialog_body_password">For security reasons, enter your password to continue.</string>
     <string name="delete_account_dialog_body_confirm">Are you sure you want to delete your account? This action cannot be undone.</string>

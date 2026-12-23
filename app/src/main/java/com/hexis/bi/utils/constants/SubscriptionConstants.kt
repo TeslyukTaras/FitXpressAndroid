@@ -27,6 +27,7 @@ internal object SubscriptionConstants {
     const val PLATFORM_IOS = "ios"
     const val APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions"
     const val FUNCTION_VERIFY_PURCHASE = "verifyPurchase"
+    const val FUNCTION_DEV_GRANT_TEST_PLAN = "devGrantTestPlan"
 
     const val COLLECTION_SUBSCRIPTIONS = "subscriptions"
     const val FIELD_STATE = "state"
